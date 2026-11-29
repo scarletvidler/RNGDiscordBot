@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { getSupabaseAdmin } from "../../../supabase/client.ts";
-import { canGuildUseLerche } from "../../../bot/modules/guildAccess.ts";
+import { canGuildUseLerche } from "../../../bot/modules/canGuildUseLerche.ts";
 import { executeCommandSafely } from "../../../bot/events/interactionCreate/executeCommand.ts";
 import messageEvent from "../../../bot/events/messageCreate/index.event.ts";
 import type { BotCommand, ExtendedClient } from "../../../bot/types.ts";
@@ -65,6 +65,7 @@ test("fresh guild bans block commands/messages, disconnect voice, and allow unba
   let executed = 0;
   const replies: unknown[] = [];
   const interaction = {
+    client,
     guildId: "guild",
     reply: async (reply: unknown) => {
       replies.push(reply);
@@ -100,10 +101,14 @@ test("fresh guild bans block commands/messages, disconnect voice, and allow unba
   assert.equal(executed, 1);
   assert.equal(guild.is_banned, false);
   failure = new Error("Database unavailable");
-  await assert.rejects(
-    canGuildUseLerche("guild", client),
-    /Database unavailable/,
-  );
+  await assert.rejects(canGuildUseLerche(interaction), /Database unavailable/);
   await executeCommandSafely(interaction, command, client);
   assert.equal(executed, 1);
+
+  failure = null;
+  client.installedGuilds = [];
+  replies.length = 0;
+  await executeCommandSafely(interaction, command, client);
+  assert.equal(executed, 1);
+  assert.equal(replies.length, 1);
 });

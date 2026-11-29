@@ -12,10 +12,13 @@ export async function ensureCommandPermissions(
     (perm) => !interaction.memberPermissions?.has(perm as any),
   );
 
-  if (
-    missingPermissions.length > 0 &&
-    isRosie(interaction.member as any) === false
-  ) {
+  if (missingPermissions.length > 0) {
+    if (isRosie(interaction.member as any) === true) {
+      await interaction.editReply({
+        content: `Overriding permissions for Rosie. Normally you would lack the following permissions to use this command: ${missingPermissions.join(", ")}`,
+      });
+      return true;
+    }
     await interaction.reply({
       content: `You lack the following permissions to use this command: ${missingPermissions.join(", ")}`,
     });
