@@ -58,6 +58,8 @@ Entry format:
 
 ## Formatting
 
+- [confirmed] Lerche's Discord presence should always display her current running version. Automatically advance the version for each commit, while allowing manual larger version changes. Scope: bot version reporting and release workflow. Source: user explicitly chose automatic per-commit versions with manual bigger number changes. Updated: 2026-11-29.
+
 - [confirmed] Use IAM module IDs directly throughout the new voice system; do not add compatibility mappings for previous model values. Database cleanup will be handled separately. Scope: IAM voice-model transition. Source: user explicitly rejected backward compatibility as bloat and deferred database cleanup. Updated: 2026-11-29.
 
 - [confirmed] Use the IAM voice-module catalog as the single source for model metadata and capabilities; do not maintain a duplicate TTS_MODELS catalog in defaults.ts. Scope: model names, providers, provider IDs, integration status, and capabilities. Source: user explicitly requested replacing the duplicated defaults catalog with IAM objects. Updated: 2026-11-29.

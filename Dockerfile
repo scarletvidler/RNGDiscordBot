@@ -14,6 +14,7 @@ RUN apt-get update && \
 # 3) Install dependencies
 # -----------------------------------------------------
 COPY package*.json ./
+COPY scripts/ ./scripts/
 
 # Install deps from lockfile (mirrors local environment exactly)
 RUN npm ci
