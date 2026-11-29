@@ -2,9 +2,15 @@ import {
   Guild,
   GuildChannel,
   GuildChannelResolvable,
+  Message,
+  VoiceBasedChannel,
   type PermissionResolvable,
 } from "discord.js";
-import { type PermissionIdentifier } from "./permissionNames.ts";
+import {
+  PermissionName,
+  type PermissionIdentifier,
+} from "./permissionNames.ts";
+import { ExtendedClient } from "../../types.ts";
 
 export interface LerchePermissionCheckResult {
   allowed: boolean;
@@ -59,4 +65,41 @@ export async function canLerchePerformAction(
     allowed: missingPermissions.length === 0,
     missingPermissions,
   };
+}
+
+export default async function canSendMessage(
+  message: Message<true>,
+): Promise<{ allowed: boolean; missingPermissions: string[] }> {
+  if (!message.guild) return { allowed: false, missingPermissions: [] };
+
+  // Check if Lerche has permissions to send messages in the channel
+  const result = await canLerchePerformAction(
+    message.guild,
+    [
+      PermissionName.SendMessages,
+      PermissionName.ReadMessageHistory,
+      PermissionName.ViewChannel,
+      PermissionName.EmbedLinks,
+      PermissionName.AttachFiles,
+    ],
+    message.channel,
+  );
+
+  return result;
+}
+
+export async function canJoinChannel(
+  client: ExtendedClient,
+  guild: Guild,
+  channel: VoiceBasedChannel,
+): Promise<boolean> {
+  if (!guild) return false;
+  if (!channel || !channel.isVoiceBased()) return false;
+
+  const result = await canLerchePerformAction(
+    guild,
+    [PermissionName.Connect, PermissionName.Speak, PermissionName.ViewChannel],
+    channel,
+  );
+  return result.allowed;
 }

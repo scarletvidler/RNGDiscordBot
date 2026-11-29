@@ -2,7 +2,7 @@ import { ChatInputCommandInteraction, SlashCommandBuilder } from "discord.js";
 import ClientInstance from "../modules/ClientInstance.ts";
 import invariant from "tiny-invariant";
 import { BotCommand } from "../types.ts";
-import { allowedToJoinChannel } from "../helpers/allowedMessage.ts";
+import { allowedToJoinChannel } from "../helpers/canLerchePerformAction.ts";
 
 const command: BotCommand = {
   data: new SlashCommandBuilder()

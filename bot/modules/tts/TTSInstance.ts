@@ -15,7 +15,7 @@ import {
   refreshGuildState,
 } from "../refreshGuildState.ts";
 import { type GuildTokenState } from "../../../supabase/models/guildTokens.ts";
-import allowedMessage from "../../helpers/allowedMessage.ts";
+import canSendMessage from "../permissions/middleware.ts";
 import { canLerchePerformAction } from "../permissions/index.ts";
 import { getCleanDisplayName } from "../../helpers/getClean.ts";
 import type {
@@ -69,7 +69,7 @@ export class TTSInstance {
         return;
       }
       // Create an ephemeral reply to the user to confirm that their TTS message is being processed
-      const results = await allowedMessage(this.message);
+      const results = await canSendMessage(this.message);
       if (!results.allowed) {
         console.warn(
           `Lerche does not have permission to send messages in the channel "${this.channel.name}". Missing permissions: ${results.missingPermissions.join(", ")}. Skipping reply.`,

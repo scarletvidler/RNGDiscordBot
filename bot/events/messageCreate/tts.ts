@@ -9,15 +9,9 @@ import {
   usageLimitReachedMessage,
 } from "../../modules/supportMessages.ts";
 import { getErrorMessage } from "../../helpers/errors.ts";
-import {
-  canUseTtsAfterVoteCheck,
-  voteRequiredMessage,
-} from "../../modules/tts/voteGate.ts";
 import { refreshGuildState } from "../../modules/refreshGuildState.ts";
 import { replyToTtsMessage } from "./replyToTtsMessage.ts";
-
-const VOTE_CHECK_FAILED_MESSAGE =
-  "I couldn't verify your Top.gg vote right now. Please try your TTS message again in a moment.";
+import { ensureVotingAccess } from "./votingAccess.ts";
 
 export async function handleTtsMessage(
   message: Message<true>,
@@ -44,22 +38,7 @@ export async function handleTtsMessage(
         return;
       }
 
-      let hasVoteAccess: boolean;
-      try {
-        hasVoteAccess =
-          process.env.DEV_MODE === "false"
-            ? await canUseTtsAfterVoteCheck(message, guild)
-            : true;
-      } catch (error) {
-        console.error("Failed to verify Top.gg vote:", error);
-        await replyToTtsMessage(message, VOTE_CHECK_FAILED_MESSAGE);
-        return;
-      }
-
-      if (!hasVoteAccess) {
-        await replyToTtsMessage(message, voteRequiredMessage(client.user!.id));
-        return;
-      }
+      if (!(await ensureVotingAccess(message, guild))) return;
 
       const tts = await TTSInstance.create(message, guild, client);
       await tts.run();

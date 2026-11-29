@@ -1,5 +1,4 @@
 import type { Guild, User } from "discord.js";
-import allowedMessage from "../../helpers/allowedMessage.ts";
 import {
   canLerchePerformAction,
   PermissionName,
