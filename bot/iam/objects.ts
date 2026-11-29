@@ -1,0 +1,124 @@
+export interface VoiceModule {
+  name: string;
+  provider: "elevenlabs" | "fish";
+  modelId: string;
+  integrated: boolean;
+  status: "current" | "development" | "deprecated" | "unverified";
+  attributes: {
+    // null means unknown; none means unsupported.
+    emotionTags: "brackets" | "parentheses" | "none" | null;
+  };
+}
+export const VOICE_MODULES = {
+  "elevenlabs:eleven_v4": {
+    name: "ElevenLabs v4",
+    provider: "elevenlabs",
+    modelId: "eleven_v4",
+    integrated: false,
+    status: "current",
+    attributes: {
+      emotionTags: "brackets",
+    },
+  },
+  "elevenlabs:eleven_v4_turbo": {
+    name: "ElevenLabs v4 Turbo",
+    provider: "elevenlabs",
+    modelId: "eleven_v4_turbo",
+    integrated: false,
+    status: "current",
+    attributes: {
+      emotionTags: "brackets",
+    },
+  },
+  "elevenlabs:eleven_v3": {
+    name: "ElevenLabs v3",
+    provider: "elevenlabs",
+    modelId: "eleven_v3",
+    integrated: true,
+    status: "current",
+    attributes: {
+      emotionTags: "brackets",
+    },
+  },
+  "elevenlabs:eleven_v3_conversational": {
+    name: "ElevenLabs v3 Conversational",
+    provider: "elevenlabs",
+    modelId: "eleven_v3_conversational",
+    integrated: false,
+    status: "current",
+    attributes: {
+      emotionTags: "brackets",
+    },
+  },
+  "elevenlabs:eleven_flash_v2_5": {
+    name: "ElevenLabs Flash v2.5",
+    provider: "elevenlabs",
+    modelId: "eleven_flash_v2_5",
+    integrated: true,
+    status: "current",
+    attributes: {
+      emotionTags: "none",
+    },
+  },
+  "fish:drama-3": {
+    name: "Fish Audio Drama 3",
+    provider: "fish",
+    modelId: "drama-3",
+    integrated: false,
+    status: "current",
+    attributes: {
+      emotionTags: "brackets",
+    },
+  },
+  "fish:s3-pro": {
+    name: "Fish Audio S3 Pro",
+    provider: "fish",
+    modelId: "s3-pro",
+    integrated: false,
+    status: "unverified",
+    attributes: {
+      emotionTags: null,
+    },
+  },
+  "fish:s2.1-pro": {
+    name: "Fish Audio S2.1 Pro",
+    provider: "fish",
+    modelId: "s2.1-pro",
+    integrated: true,
+    status: "current",
+    attributes: {
+      emotionTags: "brackets",
+    },
+  },
+  "fish:s2.1-pro-free": {
+    name: "Fish Audio S2.1 Pro Free",
+    provider: "fish",
+    modelId: "s2.1-pro-free",
+    integrated: false,
+    status: "development",
+    attributes: {
+      emotionTags: "brackets",
+    },
+  },
+} satisfies Record<string, VoiceModule>;
+
+export type VoiceModuleId = keyof typeof VOICE_MODULES;
+
+export const modules = "modules";
+export const voiceSelection = "voiceSelection";
+export const emotionTags = "emotionTags";
+export const maxCharacters = "maxCharacters";
+
+export type Permission = "modules" | "voiceSelection" | "emotionTags";
+
+export type GuildPolicy = readonly (
+  | { permission: Permission; moduleIds: readonly VoiceModuleId[] }
+  | { permission: "maxCharacters"; value: number }
+)[];
+
+export interface Guild {
+  id: string;
+  applicationId: string;
+  name: string;
+  policy: GuildPolicy;
+}

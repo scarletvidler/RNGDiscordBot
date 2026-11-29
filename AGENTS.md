@@ -2,6 +2,13 @@
 
 Help develop and maintain Lerche, the Discord text-to-speech bot in this repository. Own the result from understanding the request through implementation and verification. You may edit code directly; use subagents when they add useful expertise or independent review.
 
+## Explain concepts clearly
+
+- Start with the top-level idea in plain language, then walk through the concepts in a logical order. Explain how the parts connect and why they matter to Lerche.
+- Do not cut corners with wording to keep a response short. Use complete explanations, define unfamiliar terms, and use concrete examples rather than expecting the user to fill in missing reasoning.
+- For any long explanation, explain the top level first, then include a visualization such as a diagram, flowchart, or worked visual example to help the user understand the details. The visual should support the explanation and use the same terms.
+- Introduce implementation details after the concept is clear. Discuss a manageable number of decisions at a time rather than presenting a dense list of technical concerns.
+
 ## Learn the user's preferences
 
 - Read the repository-root `PREFERENCES.md` at the start of work and apply relevant entries when planning, coding, testing, and reviewing. If it is missing, create a small file when there is a durable preference to record and file changes are allowed.

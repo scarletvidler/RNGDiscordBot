@@ -8,6 +8,10 @@ Entry format:
 
 `- [confirmed|tentative] Preference. Scope: relevant project or area. Source: short description of the user's statement or observed evidence. Updated: YYYY-MM-DD.`
 
+## Communication
+
+- [confirmed] Explain the top-level idea first, then talk through concepts clearly with complete wording, connected reasoning, and concrete examples. Do not sacrifice understanding for brevity. Follow the top-level introduction with a visualization for any long explanation. Scope: Lerche discussions and technical explanations; see the communication guidance in AGENTS.md. Source: user found the ABAC explanation unclear and explicitly requested clearer conceptual explanations and visuals for long explanations. Updated: 2026-11-28.
+
 ## Testing
 
 - [confirmed] Keep tests in a dedicated repository-root `tests/` folder, rather than scattered alongside production code. Scope: Lerche test layout. Source: guidance bundle supplied by the user with the request to follow SETUP.md, which explicitly requests a dedicated tests folder. Updated: 2026-11-07.
@@ -47,6 +51,8 @@ Entry format:
 - [confirmed] Match Lerche's established website branding for promotional graphics, keep wording short and simple, and show each plan's included benefits directly. Scope: Lerche marketing and pricing imagery. Source: user rejected the off-brand initial pricing image and requested alignment with https://www.lerche.app plus concise, explicit benefits. Updated: 2026-11-12.
 
 ## Formatting
+
+- [confirmed] Keep IAM permission helpers simple, using inferred types where possible and avoiding overloads or extra type declarations that obscure short functions. Scope: bot/iam permission API. Source: user repeatedly requested clean can()/allow() functions and explicitly asked to simplify permissions.ts because of TypeScript bloat. Updated: 2026-11-29.
 
 - [confirmed] Match new TypeScript to the project's older committed `.ts` files, favoring familiar structure and straightforward, readable control flow that the user can quickly follow. Scope: Lerche code review and implementation. Source: user requested revision of pending/staged code against their older commits rather than introducing a different style. Updated: 2026-11-22.
 
