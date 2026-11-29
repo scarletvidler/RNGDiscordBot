@@ -117,8 +117,6 @@ test("monetization uses queued model functions and Discord.js recovery", async (
           return { data: pendingConsumptionIds, error: null };
         if (name === "monetization_get_subscription_entitlements")
           return { data: subscriptionEntitlementIds, error: null };
-        if (name === "monetization_get_granted_features")
-          return { data: [], error: null };
         if (args.r) {
           await write(name, args.r);
           writes.push({ name, value: args.r });

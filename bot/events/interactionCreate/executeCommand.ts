@@ -4,7 +4,6 @@ import {
   canGuildUseLerche,
   GUILD_BANNED_MESSAGE,
 } from "../../modules/guildAccess.ts";
-import { guildHasFeature } from "../../modules/featureCheck.ts";
 
 export async function executeCommandSafely(
   interaction: ChatInputCommandInteraction,
@@ -34,23 +33,6 @@ export async function executeCommandSafely(
       throw new Error(
         `Guild with ID ${interaction.guildId} not found in installedGuilds.`,
       );
-      return;
-    }
-
-    const requiredFeatures = command.requirements?.guildFeatures;
-    if (
-      requiredFeatures?.length &&
-      !(await guildHasFeature(
-        interaction.applicationId,
-        guild.id,
-        requiredFeatures,
-      ))
-    ) {
-      await interaction.reply({
-        content:
-          "This server does not have the features required for this command.",
-        flags: MessageFlags.Ephemeral,
-      });
       return;
     }
 

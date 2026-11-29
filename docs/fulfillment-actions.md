@@ -26,6 +26,7 @@ enable their rules, or prove live voice playback works.
 | `purchase_features`         | Feature access supplied by each purchase.                                     |
 | `guild_token_grants`        | Token quantities, remaining amounts, expiry, and billing-period identity.     |
 | `guild_plan_state`          | Plan enrollment and the existing allowance/access retained during transition. |
+| `guild_policies`            | Effective named package per application/guild and next access boundary.       |
 | `topup_redemptions`         | A user-purchased consumable's immutable guild destination.                    |
 | `token_usage`               | Idempotent generation reservations and settled usage.                         |
 | `token_rates`               | Provider/model unit conversion and reservation estimates.                     |
@@ -42,6 +43,7 @@ Configure a monthly guild subscription with `mode: "while_active"`,
 
 ```json
 {
+  "policy_name": "plusGuild",
   "quantity": 70000,
   "features": ["emotion_tags", "voice_selection", "higher_voice_modules"],
   "rollover_months": 1
@@ -49,7 +51,8 @@ Configure a monthly guild subscription with `mode: "while_active"`,
 ```
 
 Use that object as `grant_settings` and `{}` as `remove_settings`. Starter and
-Basic use quantities of 15,000 and 35,000, an empty feature array, and
+Basic use `policy_name: "starterGuild"` and `"basicGuild"` respectively,
+quantities of 15,000 and 35,000, an empty feature array, and
 `rollover_months: 0`. The combined plan handler applies tokens and feature access
 in one transaction; calling two separate completion handlers for one delivery
 would not provide that guarantee.
@@ -115,25 +118,46 @@ It never reads a new quantity from an edited SKU rule. Repeated removals do not
 deduct again, and removing an undelivered purchase deducts nothing. Available
 balance is clamped at zero while historical usage and any shortfall remain.
 
-## Feature grants and enforcement
+## Named policies and enforcement
 
-Feature-only products can still use `grant_features` / `remove_features`, with
-settings such as `{ "features": ["emotion_tags", "voice_selection"] }`.
-Removal revokes only access supplied by that purchase; another active purchase
-granting the same feature keeps it available.
+Existing guilds start on `freeGuild`. Old purchases without an explicit
+`grant_settings.policy_name`, old feature grants, and legacy flags do not unlock
+the new IAM packages. Configure new plan SKUs using the launch cutoff and named
+templates; changing a SKU does not rewrite an already saved delivery snapshot.
 
-`featureCheck.ts` caches access for up to 60 seconds, scoped by application and
-guild, and refreshes after local changes. Read failures do not reuse expired
-permissions. Old in-flight reads cannot restore invalidated access.
+`guild_policies` stores one policy name per application/guild. The service-only
+`monetization_get_guild_policy` RPC recomputes it from valid, delivered named
+plans. Database triggers also recompute after purchase changes. With overlapping
+plans the highest active package wins: Plus, Basic, then Starter. Removing one
+purchase leaves other valid purchases intact; with none remaining, access returns
+to free. Cancellation retains access until the paid period ends.
 
-Paid-plan checks are applied at playback as well as in relevant configuration
-commands. Without `emotion_tags`, supported emotion/delivery tags are stripped.
-Without `voice_selection`, stored custom voices are retained but are not used.
-Without `higher_voice_modules`, playback uses the standard model, ElevenLabs
-Flash v2.5. ElevenLabs v3 and Fish Pro require that feature. Existing servers
-retain their prior feature access until joining a managed plan; new servers use
-standard feature access. Ending a managed plan does not restore unrestricted
-legacy feature access.
+The grants live in `bot/iam/policies.ts`. Free, Starter, and Basic use standard
+Flash speech; Plus also grants ElevenLabs v3, Fish Pro, voice selection, and emotion
+tags. Module integration and emotion capability are checked separately. All current
+packages have a 300-character guild limit, checked before adding the speaker's name.
+
+Voice settings and command choices use IAM catalog keys such as
+`elevenlabs:eleven_v3` and `fish:s2.1-pro` directly. Old stored model values are
+not translated. Database settings/defaults/constraints need separate cleanup
+before rollout; this code change does not migrate existing data. Provider requests
+and rate lookups use the catalog's provider-specific `modelId`.
+
+The resolved grants are attached to `DBGuildWithSettings.policy` when the guild
+loads. Commands and playback call `can(guild, check)` directly. The shared guild
+runtime refresh updates tokens and policy together, at most 60 seconds after a
+read and earlier at a known entitlement or billing-period boundary. Paid commands
+refresh after acknowledging the interaction and before checking permission;
+speech checks refresh too. Local fulfillment also invalidates and refreshes the
+loaded guild. Failed reads clear access, and old in-flight reads cannot restore
+revoked permissions. Unknown policy names fail closed.
+
+Voice commands and playback use these policies. Denied advanced models fall back
+to Flash, and stored custom voices remain saved but unused without voice selection.
+Emotion tags require both a guild grant and module support. Commands check their
+requested actions through IAM before provider calls or writes; playback checks
+access again so saved settings cannot bypass a later downgrade. Token balances,
+monthly grants, and rollover are separate and unchanged by policy resolution.
 
 ## Shared Lerche Tokens and safe spending
 

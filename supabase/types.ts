@@ -490,6 +490,10 @@ export type Database = {
         Args: { guild: string }
         Returns: Json
       }
+      monetization_get_guild_policy: {
+        Args: { app: string; guild: string }
+        Returns: Json
+      }
       monetization_reserve_guild_tokens: {
         Args: { guild: string; operation: string; quantity: number }
         Returns: Json

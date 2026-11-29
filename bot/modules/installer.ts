@@ -15,13 +15,13 @@ import {
   TextInputStyle,
   type TextChannel,
 } from "discord.js";
-import { TTSModels, type ExtendedClient } from "../types.ts";
+import { type ExtendedClient } from "../types.ts";
 import {
-  DEFAULTS,
-  getDefaultVoiceId,
-  isTTSModel,
-  TTS_MODELS,
-} from "../config/defaults.ts";
+  VOICE_MODULES,
+  isVoiceModuleId,
+  type IAM_Voice_Module_Id,
+} from "../iam/objects.ts";
+import { DEFAULTS, getDefaultVoiceId } from "../config/defaults.ts";
 import {
   DBUpsertGuildTTSSettings,
   syncGuildTTSSettingsWithDB,
@@ -147,7 +147,7 @@ export async function installer(
       ? "`/t` room mode"
       : `<#${createdChannel?.id ?? channelChoice?.channel?.id}>`;
     await interaction.editReply({
-      content: `Lerche is configured successfully. TTS is available to ${formatRole(guild, listenRoleId)} using ${channelText}, with **${TTS_MODELS[model].label}** as the default model.`,
+      content: `Lerche is configured successfully. TTS is available to ${formatRole(guild, listenRoleId)} using ${channelText}, with **${VOICE_MODULES[model].name}** as the default model.`,
       components: [],
     });
   } catch (error) {
@@ -352,16 +352,17 @@ async function askForModel(
   interaction: ChatInputCommandInteraction,
   message: InstallerMessage,
   id: string,
-): Promise<TTSModels> {
+): Promise<IAM_Voice_Module_Id> {
   const menu = new StringSelectMenuBuilder()
     .setCustomId(`${id}:model`)
     .setPlaceholder("Choose the default TTS model")
     .addOptions(
-      Object.entries(TTS_MODELS).map(([value, definition]) => ({
-        label: definition.label,
-        value,
-        description: definition.description,
-      })),
+      Object.entries(VOICE_MODULES)
+        .filter(([, module]) => module.integrated)
+        .map(([value, module]) => ({
+          label: module.name,
+          value,
+        })),
     );
   await interaction.editReply({
     content:
@@ -381,14 +382,15 @@ async function askForModel(
   }
   await selection.deferUpdate();
   const model = selection.values[0];
-  if (!isTTSModel(model)) throw new Error("The selected model is unsupported.");
+  if (!isVoiceModuleId(model) || !VOICE_MODULES[model].integrated)
+    throw new Error("The selected model is unsupported.");
   return model;
 }
 
 async function askForVoice(
   interaction: ChatInputCommandInteraction,
   message: InstallerMessage,
-  model: TTSModels,
+  model: IAM_Voice_Module_Id,
   id: string,
 ): Promise<string> {
   const button = new ButtonBuilder()
@@ -396,7 +398,7 @@ async function askForVoice(
     .setLabel("Choose default voice")
     .setStyle(ButtonStyle.Primary);
   await interaction.editReply({
-    content: `Set the default voice for **${TTS_MODELS[model].label}**. The field is prefilled with Lerche’s configured default, and you may replace it with another accessible voice ID.`,
+    content: `Set the default voice for **${VOICE_MODULES[model].name}**. The field is prefilled with Lerche’s configured default, and you may replace it with another accessible voice ID.`,
     components: [new ActionRowBuilder<ButtonBuilder>().addComponents(button)],
   });
   const trigger = await message.awaitMessageComponent({
@@ -434,12 +436,12 @@ async function askForVoice(
 }
 
 async function validateVoice(
-  model: TTSModels,
+  model: IAM_Voice_Module_Id,
   requestedVoiceId: string,
 ): Promise<string> {
   if (!requestedVoiceId) throw new Error("A default voice ID is required.");
   try {
-    if (TTS_MODELS[model].provider === "fish") {
+    if (VOICE_MODULES[model].provider === "fish") {
       return await FishAudio.getInstance().ensureVoiceAvailable(
         requestedVoiceId,
       );
@@ -450,7 +452,7 @@ async function validateVoice(
   } catch (error) {
     console.error("Default voice validation failed:", error);
     throw new Error(
-      `The voice ID ${requestedVoiceId} is not accessible for ${TTS_MODELS[model].label}.`,
+      `The voice ID ${requestedVoiceId} is not accessible for ${VOICE_MODULES[model].name}.`,
     );
   }
 }
@@ -462,7 +464,7 @@ async function askForConfirmation(
   roleId: string | null,
   roomPrefixEnabled: boolean,
   channelChoice: ChannelChoice,
-  model: TTSModels,
+  model: IAM_Voice_Module_Id,
   voiceId: string,
   id: string,
 ): Promise<boolean> {
@@ -484,7 +486,7 @@ async function askForConfirmation(
       "**Confirm Lerche setup**",
       `Allowed users: ${formatRole(guild, roleId)}`,
       `Mode/channel: ${mode}`,
-      `Default model: **${TTS_MODELS[model].label}**`,
+      `Default model: **${VOICE_MODULES[model].name}**`,
       `Default voice ID: \`${voiceId}\``,
     ].join("\n"),
     components: [

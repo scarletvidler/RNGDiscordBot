@@ -5,18 +5,26 @@ import {
   stripEmotionTags,
 } from "../../../../bot/modules/tts/speechFeatures.ts";
 import { DEFAULTS } from "../../../../bot/config/defaults.ts";
-import { TTSModels } from "../../../../bot/types.ts";
 import type { DBVoiceUser } from "../../../../supabase/models/voice.ts";
 
+import { allow } from "../../../../bot/iam/permissions.ts";
+import { type IAM_Guild_Policy } from "../../../../bot/iam/objects.ts";
 const standard = {
-  emotionTags: false,
-  voiceSelection: false,
-  higherVoiceModules: false,
+  policy: [
+    allow("modules", "elevenlabs:eleven_flash_v2_5"),
+  ] as IAM_Guild_Policy,
 };
 const plus = {
-  emotionTags: true,
-  voiceSelection: true,
-  higherVoiceModules: true,
+  policy: [
+    allow(
+      "modules",
+      "elevenlabs:eleven_flash_v2_5",
+      "elevenlabs:eleven_v3",
+      "fish:s2.1-pro",
+    ),
+    allow("voiceSelection"),
+    allow("emotionTags"),
+  ],
 };
 
 test("standard access removes direction tags while keeping spoken words", () => {
@@ -30,63 +38,101 @@ test("standard access removes direction tags while keeping spoken words", () => 
 
 test("expired access ignores stored custom voices and high models without changing settings", () => {
   const settings = {
-    tts_model: TTSModels.FishPro,
+    tts_model: "fish:s2.1-pro",
     default_voice_id: "guild-fish-voice",
   };
   const voice = {
-    voice_provider: TTSModels.FishPro,
+    voice_provider: "fish:s2.1-pro",
     voice_id: "personal-fish-voice",
   } as DBVoiceUser;
   assert.deepEqual(getSpeechOptions(settings, voice, standard), {
-    model: TTSModels.ElevenLabsFlashV2_5,
+    model: "elevenlabs:eleven_flash_v2_5",
     voiceId: DEFAULTS.voiceIds.elevenlabs,
   });
   assert.equal(settings.default_voice_id, "guild-fish-voice");
   assert.equal(voice.voice_id, "personal-fish-voice");
   assert.deepEqual(getSpeechOptions(settings, voice, plus), {
-    model: TTSModels.FishPro,
+    model: "fish:s2.1-pro",
     voiceId: "personal-fish-voice",
   });
 });
 
 test("voice and model access are checked independently", () => {
   const settings = {
-    tts_model: TTSModels.ElevenLabsV3,
+    tts_model: "elevenlabs:eleven_v3",
     default_voice_id: "guild-voice",
   };
   const voice = {
-    voice_provider: TTSModels.ElevenLabsV3,
+    voice_provider: "elevenlabs:eleven_v3",
     voice_id: "personal-voice",
   } as DBVoiceUser;
   assert.deepEqual(
-    getSpeechOptions(settings, voice, { ...standard, voiceSelection: true }),
+    getSpeechOptions(settings, voice, {
+      policy: [...standard.policy, allow("voiceSelection")],
+    }),
     {
-      model: TTSModels.ElevenLabsFlashV2_5,
+      model: "elevenlabs:eleven_flash_v2_5",
       voiceId: "personal-voice",
     },
   );
   assert.deepEqual(
     getSpeechOptions(settings, voice, {
-      ...standard,
-      higherVoiceModules: true,
+      policy: plus.policy.filter(
+        (grant) => grant.permission !== "voiceSelection",
+      ),
     }),
     {
-      model: TTSModels.ElevenLabsV3,
+      model: "elevenlabs:eleven_v3",
       voiceId: DEFAULTS.voiceIds.elevenlabs,
     },
   );
 });
 
 test("provider fallback never sends a Fish voice ID to ElevenLabs", () => {
+  assert.throws(
+    () =>
+      getSpeechOptions(
+        { tts_model: "Fish: s2.1-pro", default_voice_id: "fish-voice" },
+        null,
+        plus,
+      ),
+    /Unknown IAM voice module/,
+  );
   const settings = {
-    tts_model: TTSModels.FishPro,
+    tts_model: "fish:s2.1-pro",
     default_voice_id: "fish-voice",
   };
   assert.deepEqual(
-    getSpeechOptions(settings, null, { ...standard, voiceSelection: true }),
+    getSpeechOptions(settings, null, {
+      policy: [...standard.policy, allow("voiceSelection")],
+    }),
     {
-      model: TTSModels.ElevenLabsFlashV2_5,
+      model: "elevenlabs:eleven_flash_v2_5",
       voiceId: DEFAULTS.voiceIds.elevenlabs,
     },
+  );
+});
+
+test("module grants allow one advanced model without granting every advanced model", () => {
+  const access = {
+    policy: [
+      allow("modules", "elevenlabs:eleven_flash_v2_5", "elevenlabs:eleven_v3"),
+    ],
+  };
+  assert.equal(
+    getSpeechOptions(
+      { tts_model: "elevenlabs:eleven_v3", default_voice_id: "" },
+      null,
+      access,
+    ).model,
+    "elevenlabs:eleven_v3",
+  );
+  assert.equal(
+    getSpeechOptions(
+      { tts_model: "fish:s2.1-pro", default_voice_id: "" },
+      null,
+      access,
+    ).model,
+    "elevenlabs:eleven_flash_v2_5",
   );
 });

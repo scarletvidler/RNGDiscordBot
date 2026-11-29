@@ -58,7 +58,7 @@ Help develop and maintain Lerche, the Discord text-to-speech bot in this reposit
 
 - Make the smallest complete change that satisfies the agreed behavior. Avoid unrelated refactors, broad formatting changes, and speculative features.
 - Preserve command names, settings, and stored data unless changing them is part of the request. Explain compatibility or migration implications.
-- For bugs, establish the failure and root cause before fixing it. Add a regression test when practical; never weaken tests to obtain a passing result.
+- For bugs, establish the failure and root cause before fixing it. Add a regression test only for a consequential failure; never weaken a retained test to hide a bug.
 - Use subagents for substantial independent research, testing, or review when available. Give each a specific goal, relevant context, file ownership, and expected verification. Review their actual work before accepting it; avoid overlapping edits and unnecessary delegation for small tasks.
 
 ## Write user-facing how-to guides
@@ -79,11 +79,15 @@ Apply the checks relevant to the change:
 
 ## Verify and review
 
+- Keep the automated suite deliberately small. Test only important behavior: authorization and guild isolation, money/token correctness, data loss, concurrency, and major playback failures. Explain the concrete failure a new test prevents.
+- Default to adding no new test files. Extend a relevant retained suite when a critical regression needs coverage; add a file only for an important behavior that has no suitable suite. A simple change should normally need zero new tests, or one focused regression case.
+- Do not test trivial wrappers, getters, formatting, static declarations, or implementation details. Do not duplicate coverage across layers or preserve obsolete production code just because tests call it. Remove redundant tests rather than moving them into giant files.
+- Keep test setup inside `tests/`. Do not add production-only exports, dependency injection parameters, flags, or compatibility branches solely to make tests convenient.
 - Follow the test-location preference in `PREFERENCES.md`. Within the dedicated `tests/` folder, mirror the source structure where useful: for example, `bot/modules/tts/voteGate.ts` has its test at `tests/bot/modules/tts/voteGate.test.ts`. Keep test-only fixtures and helpers there too.
 - Existing scattered tests are a legacy layout, not a convention to copy. When adding or relocating tests, update imports, test discovery, and relevant configuration so the tests in `tests/` actually run. Keep unrelated bulk migration separate unless requested; do not discard useful coverage just to change its location.
 - Recheck `package.json` for current commands. The `test:bot` script discovers `tests/**/*.test.ts`; verify the expected tests are executed when changing the layout.
 - Run focused checks first, then relevant broader checks. `npm run typecheck:bot` covers `bot/**/*.ts` and `tests/**/*.ts` through `tsconfig.json`. Do not assume the bot check independently verifies infrastructure or every other directory.
-- Use the existing test framework. Write or delegate meaningful tests rather than asking the user to hand-write them. Prefer mocked external services for automated tests.
+- Use the existing test framework and the smallest checks sufficient for the change. Reuse retained critical tests and prefer mocked external services; do not grow the suite as a routine completion step.
 - Inspect the final diff for correctness, permissions, regressions, and unnecessary complexity. Use an independent review for substantial changes when available, especially around authentication, concurrency, billing/token accounting, or data migrations.
 - Passing local tests does not prove live Discord voice playback works. State which behavior was tested and which still needs a development-guild check.
 

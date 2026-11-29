@@ -6,7 +6,7 @@ import {
   getOrCreateDBGuild,
 } from "../../supabase/models/guilds.ts";
 import type { DBGuildWithSettings } from "../../supabase/models/guilds.ts";
-import { refreshGuildFeatures } from "./featureCheck.ts";
+import { refreshGuildState } from "./refreshGuildState.ts";
 
 export default async function startGuilds(
   client: ExtendedClient,
@@ -46,6 +46,7 @@ export async function setUpExtendedGuild(
     const TTSsettings = await DBUpsertGuildTTSSettings({ guild_id: guild.id });
     const extendedGuild: DBGuildWithSettings = {
       ...DBGuild,
+      policy: [],
       users: [], // Initialize users as an empty array; you may want to populate this based on your application's logic
       settings: {
         tts: TTSsettings,
@@ -71,13 +72,11 @@ export async function setUpExtendedGuild(
       client.installedGuilds[existingGuildIndex] = extendedGuild;
     }
 
-    const applicationId = client.application?.id ?? client.user?.id;
     try {
-      if (!applicationId) throw new Error("Discord application is not ready");
-      await refreshGuildFeatures(applicationId, guild.id);
+      await refreshGuildState(extendedGuild, client.application!.id);
     } catch {
-      // Keep the guild installed; feature checks deny access until a read succeeds.
-      console.error(`[features] Could not load features for guild ${guild.id}`);
+      // Keep the guild installed; IAM denies access until a read succeeds.
+      console.error(`[iam] Could not load policy for guild ${guild.id}`);
     }
 
     return extendedGuild;

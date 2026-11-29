@@ -151,13 +151,11 @@ test("stop closes immediately and drains all keys including work after a failure
     await finishOther.promise;
   });
   await Promise.all([firstStarted.promise, otherStarted.promise]);
-  assert.equal(queue.closed, false);
   let stopped = false;
   const stop = queue.stop().then(() => {
     stopped = true;
   });
   const repeatedStop = queue.stop();
-  assert.equal(queue.closed, true);
   await assert.rejects(
     queue.run("new", () => assert.fail("late work ran")),
     /stopped/,
@@ -177,7 +175,6 @@ test("validates capacity and stops an empty queue", async () => {
     assert.throws(() => createKeyedQueue(invalid));
   const queue = createKeyedQueue(1);
   await queue.stop();
-  assert.equal(queue.closed, true);
   await assert.rejects(
     queue.run("record", () => "too late"),
     /stopped/,

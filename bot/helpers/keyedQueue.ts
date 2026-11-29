@@ -9,10 +9,6 @@ export function createKeyedQueue(maxPending = 1000) {
   let closed = false;
 
   return {
-    get closed() {
-      return closed;
-    },
-
     async run<T>(key: string, work: () => T | PromiseLike<T>): Promise<T> {
       if (closed) throw new Error("Queue stopped");
       if (pending >= maxPending) throw new Error("Queue full");

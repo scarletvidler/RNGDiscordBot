@@ -14,6 +14,8 @@ Entry format:
 
 ## Testing
 
+- [confirmed] Keep a deliberately small test suite focused on important risks; aggressively remove redundant test files and avoid tests for trivial wrappers or implementation details. Default to no new test files and do not retain production code or test hooks solely for tests. Scope: Lerche automated tests and production design. Source: user explicitly requested a harsh test-file reduction, restrictive AGENTS.md guidance, and a sweep for code existing only for tests. Updated: 2026-11-29.
+
 - [confirmed] Keep tests in a dedicated repository-root `tests/` folder, rather than scattered alongside production code. Scope: Lerche test layout. Source: guidance bundle supplied by the user with the request to follow SETUP.md, which explicitly requests a dedicated tests folder. Updated: 2026-11-07.
 
 ## Security
@@ -21,6 +23,8 @@ Entry format:
 - [confirmed] Design monetization integrations with least privilege and explicit protection against malicious inputs and unauthorized access. Scope: Lerche monetization events, database models, and future consumers. Source: user requested attacker-resistant design and the least possible privilege mindset while planning Discord monetization. Updated: 2026-11-07.
 
 ## Monetization
+
+- [confirmed] Start existing guilds on the free tier when introducing named IAM package policies. Do not grandfather legacy access or infer paid policies from old purchases; users have been told to cancel existing subscriptions in preparation. Scope: the new IAM monetization integration; supersedes earlier legacy-access preservation for this transition. Source: user explicitly requested a fresh free-tier starting point and removal of legacy checks. Updated: 2026-11-29.
 
 - [confirmed] Use the monetization table names `skus`, `sku_features`, `discord_purchases`, `discord_subscription_skus`, `discord_entitlements`, `purchase_deliveries`, and `purchase_features`. Merge subscription and one-time purchase records in `discord_purchases`, distinguished by `type`. Scope: monetization schema and documentation. Source: user approved the clearer names, chose `sku_features`, and requested implementation and migration of the unified purchase table. Updated: 2026-11-22.
 
@@ -44,13 +48,19 @@ Entry format:
 
 - [confirmed] Keep token balances and delivered benefits guild-only. Subscription delivery uses the entitlement's guild; user-purchased consumable top-ups may be securely redeemed into a guild, without introducing personal balances. Token top-up removal subtracts the original grant even when remaining allowance falls below recorded usage. Scope: purchase fulfillment. Source: user selected guild balances and full reversal, then authorized the outlined monthly-plan and top-up implementation, including the required purchase-to-guild association. Updated: 2026-11-23.
 
-- [confirmed] Keep guild feature checks in a shared featureCheck module, preload/cache on guild load and refresh after changes; expose a guildHasFeature-style check for command and future TTS behavior. Scope: guild feature access. Source: user requested a common cache/check file and gave emotion-tag stripping as a future use. Updated: 2026-11-15.
+- [confirmed] Attach the resolved policy directly to DBGuildWithSettings on loading and changes. Commands and playback should read can(guild, check) directly; use the existing shared guild refresh for expiry, without a separate IAM guild cache, PlanAccess wrapper, or derived permission flags. Scope: guild feature access; supersedes the earlier featureCheck and separate policy-cache designs. Source: user rejected guildPolicy/planAccess indirection and approved attaching the policy to the loaded guild object. Updated: 2026-11-29.
 
 ## Marketing
 
 - [confirmed] Match Lerche's established website branding for promotional graphics, keep wording short and simple, and show each plan's included benefits directly. Scope: Lerche marketing and pricing imagery. Source: user rejected the off-brand initial pricing image and requested alignment with https://www.lerche.app plus concise, explicit benefits. Updated: 2026-11-12.
 
 ## Formatting
+
+- [confirmed] Use IAM module IDs directly throughout the new voice system; do not add compatibility mappings for previous model values. Database cleanup will be handled separately. Scope: IAM voice-model transition. Source: user explicitly rejected backward compatibility as bloat and deferred database cleanup. Updated: 2026-11-29.
+
+- [confirmed] Use the IAM voice-module catalog as the single source for model metadata and capabilities; do not maintain a duplicate TTS_MODELS catalog in defaults.ts. Scope: model names, providers, provider IDs, integration status, and capabilities. Source: user explicitly requested replacing the duplicated defaults catalog with IAM objects. Updated: 2026-11-29.
+
+- [confirmed] Prefix IAM type names with `IAM_`, using names such as `IAM_Guild` and `IAM_Voice_Modules`. Scope: IAM TypeScript types and interfaces. Source: user explicitly requested prefixed IAM types. Updated: 2026-11-29.
 
 - [confirmed] Keep IAM permission helpers simple, using inferred types where possible and avoiding overloads or extra type declarations that obscure short functions. Scope: bot/iam permission API. Source: user repeatedly requested clean can()/allow() functions and explicitly asked to simplify permissions.ts because of TypeScript bloat. Updated: 2026-11-29.
 

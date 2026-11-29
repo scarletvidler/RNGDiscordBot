@@ -15,13 +15,9 @@ import {
   completeNoopFulfillment,
 } from "../../supabase/models/fulfillmentDispatch.ts";
 import {
-  invalidateGuildFeatures,
-  refreshGuildFeatures,
-} from "./featureCheck.ts";
-import {
   invalidateGuildRuntimeState,
-  refreshGuildRuntimeState,
-} from "./tts/guildRuntimeState.ts";
+  refreshGuildState,
+} from "./refreshGuildState.ts";
 
 /** Called inside the existing entitlement queue, never starts a nested queue. */
 export async function dispatchFulfillment(
@@ -41,10 +37,13 @@ export async function dispatchFulfillment(
     return;
   }
 
+  const guild = (client as ExtendedClient).installedGuilds?.find(
+    (installedGuild) => installedGuild.id === fulfillment.target_id,
+  );
   // Reconciliation already revoked access. A failed/delayed removal must not
   // leave a locally cached feature enabled while durable cleanup waits.
   if (fulfillment.desired_state === "removed") {
-    invalidateGuildFeatures(applicationId, fulfillment.target_id);
+    if (guild) invalidateGuildRuntimeState(guild);
   }
 
   const isPlan = fulfillment.action_snapshot.grant_action === "grant_plan";
@@ -101,20 +100,12 @@ export async function dispatchFulfillment(
     await finishTopupConsumption(client, applicationId, fulfillment);
   }
 
-  const guildId = fulfillment.target_id;
-  invalidateGuildRuntimeState(guildId);
-  const guild = (client as ExtendedClient).installedGuilds?.find(
-    (installedGuild) => installedGuild.id === guildId,
-  );
-
   // Delivery has committed. Cache refresh failures must not turn it into a failed grant.
-  const cacheUpdates: Promise<unknown>[] = [
-    refreshGuildFeatures(applicationId, guildId),
-  ];
-  if (guild) cacheUpdates.push(refreshGuildRuntimeState(guild));
-
-  const results = await Promise.allSettled(cacheUpdates);
-  if (results.some((result) => result.status === "rejected")) {
+  if (!guild) return;
+  invalidateGuildRuntimeState(guild);
+  try {
+    await refreshGuildState(guild, applicationId);
+  } catch {
     console.error(
       "[monetization] fulfilled purchase cache refresh failed; next access will retry",
     );

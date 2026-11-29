@@ -3,12 +3,11 @@ import test from "node:test";
 import { generateSpeech } from "../../../../bot/modules/tts/generateSpeech.ts";
 import type { PreparedSpeech } from "../../../../bot/modules/tts/convertToSpeech.ts";
 import ElevenLabs from "../../../../bot/modules/ElevenLabs.ts";
-import { TTSModels } from "../../../../bot/types.ts";
 import { getSupabaseAdmin } from "../../../../supabase/client.ts";
 
 const prepared: PreparedSpeech = {
   text: "hello",
-  model: TTSModels.ElevenLabsFlashV2_5,
+  model: "elevenlabs:eleven_flash_v2_5",
   voiceId: "voice",
   rate: {
     provider: "elevenlabs",

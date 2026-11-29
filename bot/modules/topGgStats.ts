@@ -18,9 +18,7 @@ function isReporterProcess(client: ExtendedClient): boolean {
   return !client.shard || client.shard.ids.includes(0);
 }
 
-export async function getTopGgStats(
-  client: ExtendedClient,
-): Promise<TopGgStats> {
+async function getTopGgStats(client: ExtendedClient): Promise<TopGgStats> {
   if (!client.shard) {
     return {
       serverCount: client.guilds.cache.size,
@@ -28,9 +26,7 @@ export async function getTopGgStats(
     };
   }
 
-  const guildCounts = await client.shard.fetchClientValues(
-    "guilds.cache.size",
-  );
+  const guildCounts = await client.shard.fetchClientValues("guilds.cache.size");
 
   if (
     guildCounts.length !== client.shard.count ||

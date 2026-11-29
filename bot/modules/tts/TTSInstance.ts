@@ -10,12 +10,11 @@ import { shouldSendUsageMessage, usageMessage } from "../supportMessages.ts";
 import VoiceInstance from "../voice/VoiceInstance.ts";
 import { prepareSpeech } from "./convertToSpeech.ts";
 import { generateSpeech } from "./generateSpeech.ts";
-import { getGuildPlanAccess } from "../planAccess.ts";
-import { applyGuildTokenState } from "./guildRuntimeState.ts";
 import {
-  getGuildTokenState,
-  type GuildTokenState,
-} from "../../../supabase/models/guildTokens.ts";
+  applyGuildTokenState,
+  refreshGuildState,
+} from "../refreshGuildState.ts";
+import { type GuildTokenState } from "../../../supabase/models/guildTokens.ts";
 import allowedMessage from "../../helpers/allowedMessage.ts";
 import { canLerchePerformAction } from "../permissions/index.ts";
 import { getCleanDisplayName } from "../../helpers/getClean.ts";
@@ -120,18 +119,12 @@ export class TTSInstance {
         }
 
         await this._setVoiceData();
-        const tokenState = await getGuildTokenState(this.guild.id);
-        if (!tokenState) throw new Error("Guild token state was not found");
-        const access = await getGuildPlanAccess(
-          this.client.application!.id,
-          this.guild.id,
-          tokenState,
-        );
+        await refreshGuildState(this.guild, this.client.application!.id);
         const prepared = await prepareSpeech(
           this.message,
           this.voice,
           this.guild.settings.tts,
-          access,
+          this.guild,
         );
         if (!prepared.text) {
           await this.reply?.edit(

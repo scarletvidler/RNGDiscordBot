@@ -1,14 +1,17 @@
-import { BotCommand, TTSModels } from "../types.ts";
+import { BotCommand } from "../types.ts";
 import { SlashCommandBuilder } from "discord.js";
 import ElevenLabs from "../modules/ElevenLabs.ts";
 import { createVoice, type DBVoiceUser } from "../../supabase/models/voice.ts";
 import FishAudio from "../modules/FishAudio.ts";
-import { getGuildPlanAccess } from "../modules/planAccess.ts";
 import {
-  getDefaultVoiceId,
-  isTTSModel,
-  TTS_MODELS,
-} from "../config/defaults.ts";
+  can,
+  useModule,
+  selectVoice,
+  isIntegrated,
+} from "../iam/permissions.ts";
+import { VOICE_MODULES, isVoiceModuleId } from "../iam/objects.ts";
+import { refreshGuildState } from "../modules/refreshGuildState.ts";
+import { getDefaultVoiceId } from "../config/defaults.ts";
 
 const command: BotCommand = {
   data: new SlashCommandBuilder()
@@ -20,11 +23,12 @@ const command: BotCommand = {
         .setDescription("The model type for the TTS voice.")
         .setRequired(true)
         .addChoices(
-          //  loop the models  //
-          ...Object.values(TTSModels).map((model) => ({
-            name: TTS_MODELS[model].label,
-            value: model,
-          })),
+          ...Object.entries(VOICE_MODULES)
+            .filter(([, module]) => module.integrated)
+            .map(([value, module]) => ({
+              name: module.name,
+              value,
+            })),
         ),
     )
     .addStringOption((option) =>
@@ -33,26 +37,24 @@ const command: BotCommand = {
         .setDescription("The voice ID to use for your personal TTS voice.")
         .setRequired(false),
     ),
-  async execute(interaction, client, extendedGuild) {
+  async execute(interaction, client, guild) {
     await interaction.deferReply();
+    await refreshGuildState(guild, interaction.applicationId);
     const selectedModel = interaction.options.getString("model-type", true);
-    if (!isTTSModel(selectedModel)) {
+    if (!isVoiceModuleId(selectedModel)) {
       await interaction.editReply("That TTS model is not supported.");
       return;
     }
-    const access = await getGuildPlanAccess(
-      interaction.applicationId,
-      extendedGuild.id,
-    );
-    if (!access.voiceSelection) {
+    if (!can(guild, selectVoice)) {
       await interaction.editReply(
         "This server needs voice selection to set personal voices.",
       );
       return;
     }
+    const moduleId = selectedModel;
     if (
-      selectedModel !== TTSModels.ElevenLabsFlashV2_5 &&
-      !access.higherVoiceModules
+      !can(guild, useModule(moduleId)) ||
+      !can(VOICE_MODULES[moduleId], isIntegrated)
     ) {
       await interaction.editReply(
         "This server needs Higher Voice Modules to use that model.",
@@ -64,10 +66,7 @@ const command: BotCommand = {
     let voiceName: string = "";
 
     try {
-      if (
-        modelType == TTSModels.ElevenLabsV3 ||
-        modelType == TTSModels.ElevenLabsFlashV2_5
-      ) {
+      if (VOICE_MODULES[modelType].provider === "elevenlabs") {
         const ElevenLabsInstance = ElevenLabs.getInstance();
         voiceId = voiceId ?? getDefaultVoiceId(modelType);
         voiceId = await ElevenLabsInstance.ensureVoiceAvailable(voiceId);
@@ -106,14 +105,14 @@ const command: BotCommand = {
       return;
     }
 
-    const cachedUser = extendedGuild.users.find(
+    const cachedUser = guild.users.find(
       (user) => user.id === interaction.user.id,
     );
     if (cachedUser) {
       cachedUser.voice = savedVoice;
       cachedUser.voiceLoaded = true;
     } else {
-      extendedGuild.users.push({
+      guild.users.push({
         id: interaction.user.id,
         voice: savedVoice,
         voiceLoaded: true,

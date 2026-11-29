@@ -1,15 +1,18 @@
 import { Message } from "discord.js";
 import ClientInstance from "../ClientInstance.ts";
 import isRosie from "../../helpers/isRosie.ts";
+import { refreshGuildState } from "../refreshGuildState.ts";
+import { can, useTextLength } from "../../iam/permissions.ts";
 
-export default function isValidTTS(message: Message<true>): boolean {
+export default async function isValidTTS(
+  message: Message<true>,
+): Promise<boolean> {
   const guild = ClientInstance.installedGuilds.find(
     (g) => g.id === message.guildId,
   );
   const ttsChannel = guild?.settings.tts.tts_channel_name || "tts";
   const ttsChannelId = guild?.settings.tts.tts_channel_id;
   const roomPrefixEnabled = guild?.settings.tts.room_prefix_enabled ?? false;
-  const maxLength = 300;
 
   if (message.pinned) return false;
   if (!guild?.settings.tts.setup_completed_at) return false;
@@ -53,13 +56,21 @@ export default function isValidTTS(message: Message<true>): boolean {
       throw new Error("TTS message cannot be empty.");
     }
   }
-  if (
-    ttsContent.length > maxLength &&
-    message.member?.id !== ClientInstance.ownerId
-  )
-    throw new Error(
-      `TTS message exceeds maximum length of ${maxLength} characters.`,
-    );
+  if (message.member?.id !== ClientInstance.ownerId) {
+    await refreshGuildState(guild, message.client.application!.id).catch(() => {
+      throw new Error(
+        "Could not verify this server's package. Please try again shortly.",
+      );
+    });
+    if (!can(guild, useTextLength(ttsContent.length))) {
+      const maxLength = guild.policy.find(
+        (rule) => rule.permission === "maxCharacters",
+      )?.value;
+      throw new Error(
+        `TTS message exceeds maximum length of ${maxLength} characters.`,
+      );
+    }
+  }
 
   return true;
 }

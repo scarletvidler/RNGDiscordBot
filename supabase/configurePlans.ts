@@ -126,10 +126,10 @@ export function buildPlanActions(
   }
 
   const actions: SkuActionInput[] = [];
-  for (const [skuId, quantity, rolloverMonths] of [
-    [options.starter, 15_000, 0],
-    [options.basic, 35_000, 0],
-    [options.plus, 70_000, 1],
+  for (const [skuId, quantity, rolloverMonths, policyName] of [
+    [options.starter, 15_000, 0, "starterGuild"],
+    [options.basic, 35_000, 0, "basicGuild"],
+    [options.plus, 70_000, 1, "plusGuild"],
   ] as const) {
     if (!skuId) continue;
     actions.push({
@@ -140,6 +140,7 @@ export function buildPlanActions(
       grant_action: "grant_plan",
       grant_settings: {
         quantity,
+        policy_name: policyName,
         features: rolloverMonths
           ? ["emotion_tags", "voice_selection", "higher_voice_modules"]
           : [],

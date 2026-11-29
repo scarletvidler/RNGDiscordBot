@@ -3,14 +3,19 @@ import type {
   DBVoiceRole,
   DBVoiceUser,
 } from "../../../supabase/models/voice.ts";
+import { DEFAULTS, getDefaultVoiceId } from "../../config/defaults.ts";
 import {
-  DEFAULTS,
-  TTS_MODELS,
-  getDefaultVoiceId,
-  isTTSModel,
-} from "../../config/defaults.ts";
-import { TTSModels } from "../../types.ts";
-import type { PlanAccess } from "../planAccess.ts";
+  can,
+  selectVoice,
+  useModule,
+  isIntegrated,
+} from "../../iam/permissions.ts";
+import {
+  VOICE_MODULES,
+  isVoiceModuleId,
+  type IAM_Guild,
+  type IAM_Voice_Module_Id,
+} from "../../iam/objects.ts";
 
 export function stripEmotionTags(text: string): string {
   return text
@@ -22,24 +27,30 @@ export function stripEmotionTags(text: string): string {
 export function getSpeechOptions(
   settings: Pick<DBGuildTtsSettings, "tts_model" | "default_voice_id">,
   voice: DBVoiceUser | DBVoiceRole | null,
-  access: PlanAccess,
-): { model: TTSModels; voiceId: string } {
+  guild: IAM_Guild,
+): { model: IAM_Voice_Module_Id; voiceId: string } {
   const configuredModel =
-    (access.voiceSelection && voice?.voice_provider) || settings.tts_model;
-  let model =
-    configuredModel && isTTSModel(configuredModel)
-      ? configuredModel
-      : DEFAULTS.defaultModel;
-  const configuredProvider = TTS_MODELS[model].provider;
+    (can(guild, selectVoice) && voice?.voice_provider) || settings.tts_model;
+  const selectedModel = configuredModel || DEFAULTS.defaultModel;
+  if (!isVoiceModuleId(selectedModel))
+    throw new Error("Unknown IAM voice module");
+  let model = selectedModel;
+  const configuredProvider = VOICE_MODULES[model].provider;
 
-  if (!access.higherVoiceModules && model !== TTSModels.ElevenLabsFlashV2_5) {
-    model = TTSModels.ElevenLabsFlashV2_5;
+  if (
+    !can(guild, useModule(model)) ||
+    !can(VOICE_MODULES[model], isIntegrated)
+  ) {
+    model = DEFAULTS.defaultModel;
   }
+
+  if (!can(guild, useModule(model)) || !can(VOICE_MODULES[model], isIntegrated))
+    throw new Error("This server cannot use the default voice module");
 
   let voiceId = getDefaultVoiceId(model);
   if (
-    access.voiceSelection &&
-    configuredProvider === TTS_MODELS[model].provider
+    can(guild, selectVoice) &&
+    configuredProvider === VOICE_MODULES[model].provider
   ) {
     voiceId = voice?.voice_id || settings.default_voice_id || voiceId;
   }

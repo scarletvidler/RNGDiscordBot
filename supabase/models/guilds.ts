@@ -5,6 +5,7 @@ import invariant from "tiny-invariant";
 import type { Tables, TablesInsert, TablesUpdate } from "../types.ts";
 import { DBVoiceRole, DBVoiceUser } from "./voice.ts";
 import type { DBDiscordUser } from "./users.ts";
+import type { IAM_Guild_Policy } from "../../bot/iam/objects.ts";
 
 export type DBGuild = Tables<"guilds">;
 export type DBGuildTtsSettings = Tables<"guild_tts_settings">;
@@ -15,6 +16,7 @@ export type DBGuildRuntimeState = Pick<
 >;
 
 export type DBGuildWithSettings = DBGuild & {
+  policy: IAM_Guild_Policy;
   users: {
     id: string;
     voice: DBVoiceUser | DBVoiceRole | null;
@@ -56,22 +58,6 @@ export async function DBGetGuild(guildId: string): Promise<DBGuild | null> {
   const { data, error } = await supabase
     .from("guilds")
     .select()
-    .eq("id", guildId)
-    .maybeSingle();
-
-  if (error) throw error;
-  return data;
-}
-
-export async function DBGetGuildRuntimeState(
-  guildId: string,
-): Promise<DBGuildRuntimeState | null> {
-  const supabase = getSupabaseAdmin();
-  if (!supabase) throw new Error("Supabase client not initialized");
-
-  const { data, error } = await supabase
-    .from("guilds")
-    .select("id, has_active_subscription, token_limit, token_total_usage")
     .eq("id", guildId)
     .maybeSingle();
 
@@ -222,8 +208,7 @@ export async function getOrCreateDBGuild(guild: Guild): Promise<DBGuild> {
     console.log(
       `Guild ${guild.id} (${guild.name}) found in database. Owner ID: ${existingDB.owner_id}`,
     );
-  }
-  if (!existingDB) {
+  } else {
     console.log(
       `Guild ${guild.id} not found in database. Creating new record...`,
     );

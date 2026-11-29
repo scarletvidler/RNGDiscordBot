@@ -10,9 +10,9 @@ import type {
 } from "../../../supabase/models/voice.ts";
 import type { DBGuildTtsSettings } from "../../../supabase/models/guilds.ts";
 import type { TokenRate } from "../../../supabase/models/tokenRates.ts";
-import type { TTSModels } from "../../types.ts";
-import { TTS_MODELS } from "../../config/defaults.ts";
-import type { PlanAccess } from "../planAccess.ts";
+import { VOICE_MODULES, type IAM_Voice_Module_Id } from "../../iam/objects.ts";
+import { can, useEmotionTags } from "../../iam/permissions.ts";
+import { type IAM_Guild } from "../../iam/objects.ts";
 import { getSpeechOptions, stripEmotionTags } from "./speechFeatures.ts";
 import {
   estimateTokens,
@@ -22,7 +22,7 @@ import {
 
 export interface PreparedSpeech {
   text: string;
-  model: TTSModels;
+  model: IAM_Voice_Module_Id;
   voiceId: string;
   rate: TokenRate;
   estimatedTokens: number;
@@ -57,11 +57,12 @@ export async function prepareSpeech(
   message: Message<boolean>,
   voice: DBVoiceUser | DBVoiceRole | null,
   settings: DBGuildTtsSettings,
-  access: PlanAccess,
+  guild: IAM_Guild,
 ): Promise<PreparedSpeech> {
-  const { model, voiceId } = getSpeechOptions(settings, voice, access);
+  const { model, voiceId } = getSpeechOptions(settings, voice, guild);
   let text = validateMessageContent(message);
-  if (!access.emotionTags) text = stripEmotionTags(text);
+  if (!can(guild, useEmotionTags) || !can(VOICE_MODULES[model], useEmotionTags))
+    text = stripEmotionTags(text);
   const rate = await getModelTokenRate(model);
   return {
     text,
@@ -75,7 +76,7 @@ export async function prepareSpeech(
 export default async function convertToSpeech(
   speech: PreparedSpeech,
 ): Promise<ConvertedSpeech> {
-  return TTS_MODELS[speech.model].provider === "fish"
+  return VOICE_MODULES[speech.model].provider === "fish"
     ? convertToSpeechWithFishAI(speech)
     : convertToSpeechWithElevenLabs(speech);
 }
@@ -88,7 +89,7 @@ export async function convertToSpeechWithElevenLabs(
     const { data, rawResponse } = await elevenlabs.convertTextToSpeech(
       speech.voiceId,
       speech.text,
-      speech.model,
+      VOICE_MODULES[speech.model].modelId,
     );
     if (!data) throw new Error("ElevenLabs returned no audio stream");
 

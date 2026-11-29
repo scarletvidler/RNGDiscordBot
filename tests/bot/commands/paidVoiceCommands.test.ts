@@ -5,8 +5,7 @@ import personalVoice from "../../../bot/commands/personal-set-my-voice.ts";
 import ElevenLabs from "../../../bot/modules/ElevenLabs.ts";
 import FishAudio from "../../../bot/modules/FishAudio.ts";
 import { getSupabaseAdmin } from "../../../supabase/client.ts";
-import { invalidateGuildFeatures } from "../../../bot/modules/featureCheck.ts";
-import { TTSModels } from "../../../bot/types.ts";
+import { freeGuild } from "../../../bot/iam/policies.ts";
 
 test("voice commands deny unavailable benefits before provider calls or setting writes", async (t) => {
   const oldUrl = process.env.SUPABASE_URL;
@@ -20,16 +19,37 @@ test("voice commands deny unavailable benefits before provider calls or setting 
     else process.env.SUPABASE_SECRET_KEY = oldKey;
   });
   const db = getSupabaseAdmin()!;
-  let features: string[] = [];
-  t.mock.method(db, "rpc", (name: string) => ({
-    abortSignal: async () => ({
-      data:
-        name === "monetization_get_guild_token_state"
-          ? { id: "500", legacy_features: false, managed_plan: true }
-          : features,
-      error: null,
-    }),
-  }));
+  let deferred = false;
+  t.mock.method(db, "rpc", (name: string) => {
+    assert.equal(deferred, true, "acknowledge before database refresh");
+    assert.ok(
+      [
+        "monetization_get_guild_token_state",
+        "monetization_get_guild_policy",
+      ].includes(name),
+    );
+    return {
+      abortSignal: async () => ({
+        data:
+          name === "monetization_get_guild_token_state"
+            ? {
+                id: "500",
+                token_limit: 100,
+                token_total_usage: 0,
+                reserved_tokens: 0,
+                has_active_subscription: false,
+              }
+            : {
+                application_id: "100",
+                guild_id: "500",
+                policy_name: "freeGuild",
+                expires_at: null,
+              },
+        error: null,
+      }),
+    };
+  });
+
   t.mock.method(db, "from", () => {
     throw new Error("Unexpected setting write");
   });
@@ -39,12 +59,14 @@ test("voice commands deny unavailable benefits before provider calls or setting 
   t.mock.method(FishAudio, "getInstance", () => {
     throw new Error("Unexpected provider call");
   });
-  let selectedModel = TTSModels.ElevenLabsV3;
+  let selectedModel = "elevenlabs:eleven_v3";
   const replies: string[] = [];
   const interaction = {
     applicationId: "100",
     guildId: "500",
-    deferReply: async () => {},
+    deferReply: async () => {
+      deferred = true;
+    },
     editReply: async (text: string) => {
       replies.push(text);
     },
@@ -53,22 +75,21 @@ test("voice commands deny unavailable benefits before provider calls or setting 
         name === "voice-id" ? "custom-voice" : selectedModel,
     },
   };
-  const execute = (command: typeof defaultVoice) =>
-    command.execute(
+  const execute = (command: typeof defaultVoice) => {
+    deferred = false;
+    return command.execute(
       interaction as unknown as Parameters<typeof command.execute>[0],
       {} as Parameters<typeof command.execute>[1],
-      { id: "500" } as Parameters<typeof command.execute>[2],
+      { id: "500", policy: freeGuild, settings: { logging: {} } } as Parameters<
+        typeof command.execute
+      >[2],
     );
+  };
   await execute(defaultVoice);
   assert.match(replies.at(-1)!, /Higher Voice Modules/);
-  selectedModel = TTSModels.ElevenLabsFlashV2_5;
+  selectedModel = "elevenlabs:eleven_flash_v2_5";
   await execute(defaultVoice);
   assert.match(replies.at(-1)!, /voice selection/);
   await execute(personalVoice);
   assert.match(replies.at(-1)!, /voice selection/);
-  features = ["voice_selection"];
-  invalidateGuildFeatures("100", "500");
-  selectedModel = TTSModels.FishPro;
-  await execute(personalVoice);
-  assert.match(replies.at(-1)!, /Higher Voice Modules/);
 });

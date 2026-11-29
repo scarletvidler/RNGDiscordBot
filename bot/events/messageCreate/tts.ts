@@ -13,7 +13,7 @@ import {
   canUseTtsAfterVoteCheck,
   voteRequiredMessage,
 } from "../../modules/tts/voteGate.ts";
-import { refreshGuildRuntimeState } from "../../modules/tts/guildRuntimeState.ts";
+import { refreshGuildState } from "../../modules/refreshGuildState.ts";
 import { replyToTtsMessage } from "./replyToTtsMessage.ts";
 
 const VOTE_CHECK_FAILED_MESSAGE =
@@ -24,7 +24,7 @@ export async function handleTtsMessage(
   client: ExtendedClient,
 ): Promise<void> {
   try {
-    if (!isValidTTS(message)) return;
+    if (!(await isValidTTS(message))) return;
 
     try {
       let guild = client.installedGuilds.find((g) => g.id === message.guildId);
@@ -36,7 +36,7 @@ export async function handleTtsMessage(
         invariant(guild, "Guild not found in installedGuilds");
       } else {
         // Refresh mutable runtime fields at most once per minute per guild.
-        await refreshGuildRuntimeState(guild);
+        await refreshGuildState(guild, client.application!.id);
       }
 
       if (hasReachedUsageLimit(guild)) {

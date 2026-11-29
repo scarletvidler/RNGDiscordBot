@@ -9,18 +9,6 @@ import type VoiceInstance from "./modules/voice/VoiceInstance.ts";
 import VoicePlayer from "./modules/voice/VoicePlayer.ts";
 import { DBVoiceRole, DBVoiceUser } from "../supabase/models/voice.ts";
 
-export enum TTSModels {
-  ElevenLabsV3 = "eleven_v3",
-  ElevenLabsFlashV2_5 = "eleven_flash_v2_5",
-  FishPro = "Fish: s2.1-pro",
-}
-
-export enum FishAudioModels {
-  FishS1 = "s1",
-  FishPro = "s2.1-pro",
-  FishProFree = "s2.1-pro-free",
-}
-
 export type channelWithPlayer = VoiceBasedChannel & {
   player?: VoicePlayer;
 };
@@ -29,7 +17,6 @@ export interface BotCommand {
   data: SlashCommandOptionsOnlyBuilder;
   requirements?: {
     userPermissions?: string[];
-    guildFeatures?: string[];
   };
   execute(
     interaction: ChatInputCommandInteraction,

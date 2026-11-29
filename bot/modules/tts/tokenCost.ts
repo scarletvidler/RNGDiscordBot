@@ -2,16 +2,16 @@ import {
   getTokenRate,
   type TokenRate,
 } from "../../../supabase/models/tokenRates.ts";
-import { TTS_MODELS } from "../../config/defaults.ts";
-import { TTSModels } from "../../types.ts";
+import { VOICE_MODULES, type IAM_Voice_Module_Id } from "../../iam/objects.ts";
 
 const RATE_CACHE_TTL_MS = 60 * 1_000;
 const rates = new Map<string, { rate: TokenRate; expiresAt: number }>();
 const pendingRates = new Map<string, Promise<TokenRate>>();
 
-export async function getModelTokenRate(model: TTSModels): Promise<TokenRate> {
-  const provider = TTS_MODELS[model].provider;
-  const providerModel = provider === "fish" ? "s2.1-pro" : model;
+export async function getModelTokenRate(
+  model: IAM_Voice_Module_Id,
+): Promise<TokenRate> {
+  const { provider, modelId: providerModel } = VOICE_MODULES[model];
   const key = `${provider}:${providerModel}`;
   const cached = rates.get(key);
   if (cached && cached.expiresAt > Date.now()) return cached.rate;

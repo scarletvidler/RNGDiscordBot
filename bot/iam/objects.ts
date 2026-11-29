@@ -1,4 +1,4 @@
-export interface VoiceModule {
+export interface IAM_Voice_Modules {
   name: string;
   provider: "elevenlabs" | "fish";
   modelId: string;
@@ -100,25 +100,26 @@ export const VOICE_MODULES = {
       emotionTags: "brackets",
     },
   },
-} satisfies Record<string, VoiceModule>;
+} satisfies Record<string, IAM_Voice_Modules>;
 
-export type VoiceModuleId = keyof typeof VOICE_MODULES;
+export type IAM_Voice_Module_Id = keyof typeof VOICE_MODULES;
+
+export function isVoiceModuleId(value: string): value is IAM_Voice_Module_Id {
+  return Object.hasOwn(VOICE_MODULES, value);
+}
 
 export const modules = "modules";
 export const voiceSelection = "voiceSelection";
 export const emotionTags = "emotionTags";
 export const maxCharacters = "maxCharacters";
 
-export type Permission = "modules" | "voiceSelection" | "emotionTags";
+export type IAM_Permission = "modules" | "voiceSelection" | "emotionTags";
 
-export type GuildPolicy = readonly (
-  | { permission: Permission; moduleIds: readonly VoiceModuleId[] }
+export type IAM_Guild_Policy = readonly (
+  | { permission: IAM_Permission; moduleIds: readonly IAM_Voice_Module_Id[] }
   | { permission: "maxCharacters"; value: number }
 )[];
 
-export interface Guild {
-  id: string;
-  applicationId: string;
-  name: string;
-  policy: GuildPolicy;
+export interface IAM_Guild {
+  policy: IAM_Guild_Policy;
 }

@@ -1,17 +1,20 @@
 import { SlashCommandBuilder } from "discord.js";
-import { BotCommand, TTSModels } from "../types.ts";
+import { BotCommand } from "../types.ts";
 import ElevenLabs from "../modules/ElevenLabs.ts";
 import FishAudio from "../modules/FishAudio.ts";
-import { getGuildPlanAccess } from "../modules/planAccess.ts";
+import {
+  can,
+  useModule,
+  selectVoice,
+  isIntegrated,
+} from "../iam/permissions.ts";
+import { VOICE_MODULES, isVoiceModuleId } from "../iam/objects.ts";
+import { refreshGuildState } from "../modules/refreshGuildState.ts";
 import {
   DBUpsertGuildTTSSettings,
   syncGuildTTSSettingsWithDB,
 } from "../../supabase/models/guilds.ts";
-import {
-  getDefaultVoiceId,
-  isTTSModel,
-  TTS_MODELS,
-} from "../config/defaults.ts";
+import { getDefaultVoiceId } from "../config/defaults.ts";
 
 const command: BotCommand = {
   data: new SlashCommandBuilder()
@@ -23,10 +26,12 @@ const command: BotCommand = {
         .setDescription("The default TTS model.")
         .setRequired(true)
         .addChoices(
-          ...Object.values(TTSModels).map((model) => ({
-            name: TTS_MODELS[model].label,
-            value: model,
-          })),
+          ...Object.entries(VOICE_MODULES)
+            .filter(([, module]) => module.integrated)
+            .map(([value, module]) => ({
+              name: module.name,
+              value,
+            })),
         ),
     )
     .addStringOption((option) =>
@@ -38,21 +43,19 @@ const command: BotCommand = {
   requirements: {
     userPermissions: ["Administrator"],
   },
-  async execute(interaction, _client, extendedGuild) {
+  async execute(interaction, _client, guild) {
     await interaction.deferReply();
+    await refreshGuildState(guild, interaction.applicationId);
     const selectedModel = interaction.options.getString("model", true);
-    if (!isTTSModel(selectedModel)) {
+    if (!isVoiceModuleId(selectedModel)) {
       await interaction.editReply("That TTS model is not supported.");
       return;
     }
 
-    const access = await getGuildPlanAccess(
-      interaction.applicationId,
-      extendedGuild.id,
-    );
+    const moduleId = selectedModel;
     if (
-      selectedModel !== TTSModels.ElevenLabsFlashV2_5 &&
-      !access.higherVoiceModules
+      !can(guild, useModule(moduleId)) ||
+      !can(VOICE_MODULES[moduleId], isIntegrated)
     ) {
       await interaction.editReply(
         "This server needs Higher Voice Modules to use that model. Standard speech uses ElevenLabs Flash v2.5.",
@@ -61,7 +64,7 @@ const command: BotCommand = {
     }
     if (
       interaction.options.getString("voice-id")?.trim() &&
-      !access.voiceSelection
+      !can(guild, selectVoice)
     ) {
       await interaction.editReply(
         "This server needs voice selection to choose a custom voice.",
@@ -74,25 +77,25 @@ const command: BotCommand = {
       getDefaultVoiceId(selectedModel);
     try {
       voiceId =
-        TTS_MODELS[selectedModel].provider === "fish"
+        VOICE_MODULES[selectedModel].provider === "fish"
           ? await FishAudio.getInstance().ensureVoiceAvailable(voiceId)
           : await ElevenLabs.getInstance().ensureVoiceAvailable(voiceId);
     } catch (error) {
       console.error("Error validating default voice:", error);
       await interaction.editReply(
-        `Voice ID ${voiceId} is not accessible for ${TTS_MODELS[selectedModel].label}.`,
+        `Voice ID ${voiceId} is not accessible for ${VOICE_MODULES[selectedModel].name}.`,
       );
       return;
     }
 
     const settings = await DBUpsertGuildTTSSettings({
-      guild_id: extendedGuild.id,
+      guild_id: guild.id,
       default_voice_id: voiceId,
       tts_model: selectedModel,
     });
-    syncGuildTTSSettingsWithDB(settings, extendedGuild);
+    syncGuildTTSSettingsWithDB(settings, guild);
     await interaction.editReply(
-      `Default voice set to \`${voiceId}\` using **${TTS_MODELS[selectedModel].label}**.`,
+      `Default voice set to \`${voiceId}\` using **${VOICE_MODULES[selectedModel].name}**.`,
     );
   },
 };

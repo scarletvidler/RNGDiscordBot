@@ -6,13 +6,13 @@ Preferences belong in [PREFERENCES.md](PREFERENCES.md). Detailed discussions bel
 
 ## Topics
 
-| Topic ID                     | Domain       | Topic file                                                             | Status      | Next question or action                                                                     | Updated    |
-| ---------------------------- | ------------ | ---------------------------------------------------------------------- | ----------- | ------------------------------------------------------------------------------------------- | ---------- |
-| agent-guidance-setup         | development  | [Agent guidance setup](memory/development/agent-guidance-setup.md)     | done        | Use keeper for meaningful future discussions; native role loading remains unverified        | 2026-11-07 |
-| discord-monetization-records | monetization | [Discord monetization records](memory/monetization/discord-records.md) | in-progress | Production migrations verified; bot rollout and live recording/recovery validation remain   | 2026-11-23 |
-| sku-purchase-fulfillment     | monetization | [SKU purchase fulfillment](memory/monetization/sku-fulfillment.md)     | in-progress | Plans implemented; real SKU IDs, activation cutoff, and development-guild validation remain | 2026-11-23 |
-| guild-list-pagination        | discord      | [Guild list pagination](memory/discord/guild-list-pagination.md)       | done        | Local checks passed; live Discord pagination not exercised                                  | 2026-11-08 |
-| guild-abac                   | permissions  | [Guild ABAC permissions](memory/permissions/guild-abac.md)             | in-progress | Grant bundles and pure checks implemented; request evaluation and live integration remain   | 2026-11-29 |
+| Topic ID                     | Domain       | Topic file                                                             | Status      | Next question or action                                                                   | Updated    |
+| ---------------------------- | ------------ | ---------------------------------------------------------------------- | ----------- | ----------------------------------------------------------------------------------------- | ---------- |
+| agent-guidance-setup         | development  | [Agent guidance setup](memory/development/agent-guidance-setup.md)     | done        | Use keeper for meaningful future discussions; native role loading remains unverified      | 2026-11-07 |
+| discord-monetization-records | monetization | [Discord monetization records](memory/monetization/discord-records.md) | in-progress | Production migrations verified; bot rollout and live recording/recovery validation remain | 2026-11-23 |
+| sku-purchase-fulfillment     | monetization | [SKU purchase fulfillment](memory/monetization/sku-fulfillment.md)     | in-progress | Plans and IAM verified locally; migration, activation, and live validation remain         | 2026-11-29 |
+| guild-list-pagination        | discord      | [Guild list pagination](memory/discord/guild-list-pagination.md)       | done        | Local checks passed; live Discord pagination not exercised                                | 2026-11-08 |
+| guild-abac                   | permissions  | [Guild ABAC permissions](memory/permissions/guild-abac.md)             | in-progress | Direct guild policy verified locally; migration, deployment, and live validation remain   | 2026-11-29 |
 
 Pub/sub was supplied as an example of the memory workflow, not as an approved project task.
 

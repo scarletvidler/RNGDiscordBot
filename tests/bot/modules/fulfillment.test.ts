@@ -3,7 +3,9 @@ import { test } from "node:test";
 import type { Client } from "discord.js";
 import { getSupabaseAdmin } from "../../../supabase/client.ts";
 import { dispatchFulfillment } from "../../../bot/modules/fulfillment.ts";
-import { guildHasFeature } from "../../../bot/modules/featureCheck.ts";
+import { refreshGuildState } from "../../../bot/modules/refreshGuildState.ts";
+import type { DBGuildWithSettings } from "../../../supabase/models/guilds.ts";
+import { can, useEmotionTags } from "../../../bot/iam/permissions.ts";
 
 test("fulfillment dispatcher uses saved actions and records bounded failure metadata", async (t) => {
   const oldUrl = process.env.SUPABASE_URL;
@@ -12,7 +14,12 @@ test("fulfillment dispatcher uses saved actions and records bounded failure meta
   process.env.SUPABASE_SECRET_KEY = "test-secret";
   const db = getSupabaseAdmin()!;
   const originalRpc = db.rpc;
-  const client = {} as Client;
+  const guild = {
+    id: "700",
+    policy: [],
+    settings: { logging: {} },
+  } as unknown as DBGuildWithSettings;
+  const client = { installedGuilds: [guild] } as unknown as Client;
   const initial = () => ({
     entitlement_id: "600",
     target_type: "guild",
@@ -30,7 +37,6 @@ test("fulfillment dispatcher uses saved actions and records bounded failure meta
   let row: ReturnType<typeof initial> | null = initial();
   let calls: Array<{ name: string; args: any }> = [];
   let errorOn = "";
-  let features: string[] = ["emotions"];
   const handlerError = new Error("private SQL payload must not be persisted");
   db.rpc = ((name: string, args: any) => ({
     abortSignal: async () => {
@@ -38,8 +44,27 @@ test("fulfillment dispatcher uses saved actions and records bounded failure meta
       if (name === errorOn) return { data: null, error: handlerError };
       if (name === "monetization_reconcile_fulfillment")
         return { data: row, error: null };
-      if (name === "monetization_get_granted_features")
-        return { data: features, error: null };
+      if (name === "monetization_get_guild_token_state")
+        return {
+          data: {
+            id: args.guild,
+            token_limit: 100,
+            token_total_usage: 0,
+            has_active_subscription: false,
+          },
+          error: null,
+        };
+      if (name === "monetization_get_guild_policy")
+        return {
+          data: {
+            application_id: args.app,
+            guild_id: args.guild,
+            policy_name:
+              row?.desired_state === "granted" ? "plusGuild" : "freeGuild",
+            expires_at: null,
+          },
+          error: null,
+        };
       return { data: row, error: null };
     },
   })) as unknown as typeof db.rpc;
@@ -58,7 +83,7 @@ test("fulfillment dispatcher uses saved actions and records bounded failure meta
   };
 
   await t.test(
-    "selects all grant/removal functions and refreshes features",
+    "selects all grant/removal functions and refreshes policies",
     async () => {
       for (const [action, removing, rpc] of [
         ["grant_tokens", false, "monetization_grant_tokens"],
@@ -82,15 +107,13 @@ test("fulfillment dispatcher uses saved actions and records bounded failure meta
           [
             "monetization_reconcile_fulfillment",
             rpc,
-            "monetization_get_granted_features",
+            "monetization_get_guild_token_state",
+            "monetization_get_guild_policy",
           ],
         );
         assert.deepEqual(calls[1].args, { app: "100", entitlement: "600" });
-        assert.equal(await guildHasFeature("100", "700", "emotions"), true);
+        assert.equal(can(guild, useEmotionTags), !removing);
       }
-      features = [];
-      await dispatch();
-      assert.equal(await guildHasFeature("100", "700", "emotions"), false);
     },
   );
 
@@ -137,7 +160,8 @@ test("fulfillment dispatcher uses saved actions and records bounded failure meta
         [
           "monetization_reconcile_fulfillment",
           "monetization_grant_plan",
-          "monetization_get_granted_features",
+          "monetization_get_guild_token_state",
+          "monetization_get_guild_policy",
         ],
       );
     },
@@ -197,13 +221,11 @@ test("fulfillment dispatcher uses saved actions and records bounded failure meta
     async () => {
       for (const delayed of [false, true]) {
         reset();
-        features = ["emotions"];
         await dispatch();
-        assert.equal(await guildHasFeature("100", "700", "emotions"), true);
+        assert.equal(can(guild, useEmotionTags), true);
         row!.desired_state = "removed";
         row!.applied_state = "granted";
         row!.action_snapshot.remove_action = "remove_features";
-        features = [];
         calls = [];
         if (delayed) {
           row!.next_attempt_at = new Date(Date.now() + 86400000).toISOString();
@@ -216,8 +238,7 @@ test("fulfillment dispatcher uses saved actions and records bounded failure meta
           errorOn = "monetization_remove_features";
           await assert.rejects(dispatch(), (value) => value === handlerError);
         }
-        assert.equal(await guildHasFeature("100", "700", "emotions"), false);
-        assert.equal(calls.at(-1)?.name, "monetization_get_granted_features");
+        assert.equal(can(guild, useEmotionTags), false);
       }
     },
   );
@@ -226,7 +247,7 @@ test("fulfillment dispatcher uses saved actions and records bounded failure meta
     "cache failure after success is not recorded as an action failure",
     async () => {
       reset();
-      errorOn = "monetization_get_granted_features";
+      errorOn = "monetization_get_guild_policy";
       const previousError = console.error;
       const logs: string[] = [];
       console.error = (value) => logs.push(String(value));
@@ -241,7 +262,10 @@ test("fulfillment dispatcher uses saved actions and records bounded failure meta
       );
       assert.equal(logs.length, 1);
       assert.equal(logs[0].includes("private SQL"), false);
-      assert.equal(await guildHasFeature("100", "700", "emotions"), false);
+      await assert.rejects(
+        refreshGuildState(guild, "100"),
+        (error) => error === handlerError,
+      );
     },
   );
 });

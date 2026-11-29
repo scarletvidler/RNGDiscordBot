@@ -1,11 +1,14 @@
 import type {
-  Guild,
-  VoiceModule,
-  VoiceModuleId,
-  Permission,
+  IAM_Guild,
+  IAM_Voice_Modules,
+  IAM_Voice_Module_Id,
+  IAM_Permission,
 } from "./objects.ts";
 
-export function allow(permission: Permission, ...moduleIds: VoiceModuleId[]) {
+export function allow(
+  permission: IAM_Permission,
+  ...moduleIds: IAM_Voice_Module_Id[]
+) {
   return { permission, moduleIds };
 }
 
@@ -17,19 +20,19 @@ export function can<T>(subject: T, check: (subject: T) => boolean) {
   return check(subject);
 }
 
-export function useModule(moduleId: VoiceModuleId) {
-  return (guild: Guild) =>
+export function useModule(moduleId: IAM_Voice_Module_Id) {
+  return (guild: IAM_Guild) =>
     guild.policy.some(
       (grant) =>
         grant.permission === "modules" && grant.moduleIds.includes(moduleId),
     );
 }
 
-export function isIntegrated(module: VoiceModule) {
+export function isIntegrated(module: IAM_Voice_Modules) {
   return module.integrated === true;
 }
 
-export function useEmotionTags(subject: Guild | VoiceModule) {
+export function useEmotionTags(subject: IAM_Guild | IAM_Voice_Modules) {
   if ("policy" in subject) {
     return subject.policy.some((grant) => grant.permission === "emotionTags");
   }
@@ -39,12 +42,12 @@ export function useEmotionTags(subject: Guild | VoiceModule) {
   );
 }
 
-export function selectVoice(guild: Guild) {
+export function selectVoice(guild: IAM_Guild) {
   return guild.policy.some((grant) => grant.permission === "voiceSelection");
 }
 
 export function useTextLength(length: number) {
-  return (guild: Guild) => {
+  return (guild: IAM_Guild) => {
     const limits = guild.policy.filter(
       (rule) => rule.permission === "maxCharacters",
     );

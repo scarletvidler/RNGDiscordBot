@@ -1,5 +1,5 @@
 import { FishAudioClient, type Backends } from "fish-audio";
-import { FishAudioModels, TTSModels } from "../types.ts";
+import { VOICE_MODULES, type IAM_Voice_Module_Id } from "../iam/objects.ts";
 
 type AudioWithRawResponse = {
   data: ReadableStream<Uint8Array<ArrayBufferLike>>;
@@ -30,9 +30,13 @@ class FishAudio {
   async convertTextToSpeech(
     voiceId: string,
     text: string,
-    modelParam: TTSModels,
+    modelParam: IAM_Voice_Module_Id,
   ): Promise<AudioWithRawResponse> {
-    const model = FishAudioModels.FishPro;
+    const module = VOICE_MODULES[modelParam];
+    if (module.provider !== "fish" || !module.integrated) {
+      throw new Error("Unsupported Fish voice module");
+    }
+    const model = module.modelId;
 
     console.log(`Model used: ${model}, user input was ${modelParam}`);
 

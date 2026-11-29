@@ -3,17 +3,19 @@ import {
   voiceSelection,
   emotionTags,
   maxCharacters,
-  type GuildPolicy,
+  type IAM_Guild_Policy,
 } from "./objects.ts";
 import { allow, limit } from "./permissions.ts";
 
-export const freeGuild: GuildPolicy = [
+export const freeGuild: IAM_Guild_Policy = [
   allow(modules, "elevenlabs:eleven_flash_v2_5"),
-  allow(voiceSelection),
   limit(maxCharacters, 300),
 ];
 
-export const starterGuild: GuildPolicy = [
+export const starterGuild: IAM_Guild_Policy = [...freeGuild];
+export const basicGuild: IAM_Guild_Policy = [...freeGuild];
+
+export const plusGuild: IAM_Guild_Policy = [
   allow(
     modules,
     "elevenlabs:eleven_flash_v2_5",
@@ -24,3 +26,5 @@ export const starterGuild: GuildPolicy = [
   allow(emotionTags),
   limit(maxCharacters, 300),
 ];
+
+export const policies = { freeGuild, starterGuild, basicGuild, plusGuild };

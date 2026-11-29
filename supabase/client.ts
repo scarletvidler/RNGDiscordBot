@@ -4,10 +4,6 @@ import type { Database } from "./types.ts";
 let adminClient: SupabaseClient<Database> | undefined;
 let warnedMissingConfig = false;
 
-export function isSupabaseConfigured(): boolean {
-  return Boolean(process.env.SUPABASE_URL && getSupabaseSecretKey());
-}
-
 export function getSupabaseAdmin(): SupabaseClient<Database> | undefined {
   const url = process.env.SUPABASE_URL;
   const key = getSupabaseSecretKey();

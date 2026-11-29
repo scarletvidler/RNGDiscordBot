@@ -15,24 +15,24 @@ import {
 } from "../../../supabase/models/users.ts";
 import { getTopGgApi } from "../topGg.ts";
 
-export const NEW_USER_GRACE_PERIOD_MS = 1 * 24 * 60 * 60 * 1_000;
-export const VOTE_VALIDITY_PERIOD_MS = 7 * 24 * 60 * 60 * 1_000;
-export const USER_DATABASE_CACHE_TTL_MS = 60 * 1_000;
+const NEW_USER_GRACE_PERIOD_MS = 1 * 24 * 60 * 60 * 1_000;
+const VOTE_VALIDITY_PERIOD_MS = 7 * 24 * 60 * 60 * 1_000;
+const USER_DATABASE_CACHE_TTL_MS = 60 * 1_000;
 
 type CachedGuildUser = DBGuildWithSettings["users"][number];
 const databaseUserLoads = new Map<string, Promise<DBDiscordUser>>();
 const voteChecks = new Map<string, Promise<DBDiscordUser | null>>();
 
-export function isGuildExemptFromVoting(
+function isGuildExemptFromVoting(
   guild: Pick<DBGuildWithSettings, "has_active_subscription">,
 ): boolean {
   return guild.has_active_subscription;
 }
 
-export function isVoteRequired(
+function isVoteRequired(
   user: Pick<DBDiscordUser, "first_seen_at" | "last_voted">,
-  now = Date.now(),
 ): boolean {
+  const now = Date.now();
   if (user.last_voted) {
     return now - new Date(user.last_voted).getTime() > VOTE_VALIDITY_PERIOD_MS;
   }
@@ -70,7 +70,7 @@ async function fetchOrCreateDiscordUser(
   return load;
 }
 
-export async function getOrCacheGuildUser(
+async function getOrCacheGuildUser(
   message: Message<true>,
   guild: DBGuildWithSettings,
 ): Promise<CachedGuildUser> {
@@ -99,8 +99,8 @@ export async function getOrCacheGuildUser(
 
 async function refreshCachedDatabaseUser(
   cachedUser: CachedGuildUser,
-  now = Date.now(),
 ): Promise<DBDiscordUser> {
+  const now = Date.now();
   if (
     cachedUser.databaseUser &&
     cachedUser.databaseUserCachedAt !== undefined &&

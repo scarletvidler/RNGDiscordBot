@@ -25,6 +25,7 @@ test("monthly plans, rollover and guild top-ups preserve token accounting", asyn
     "20261115010000_guild_fulfillment_dispatch.sql",
     "20261122010000_unify_monetization_purchases.sql",
     "20261123000000_plan_allowances.sql",
+    "20261129000000_guild_policies.sql",
   ]) {
     await db.exec(
       await readFile(

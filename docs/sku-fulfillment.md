@@ -7,7 +7,8 @@ rollover, and token usage.
 
 Apply the checked-in migrations before deploying their corresponding bot code.
 The plan and token-rate additions are `20261123000000_plan_allowances.sql` and
-`20261123010000_token_rates.sql`. Follow the
+`20261123010000_token_rates.sql`; named IAM packages also require
+`20261129000000_guild_policies.sql`. Follow the
 [migration deployment workflow](../supabase/README.md#migration-deployment).
 Migrations do not invent Discord SKUs or enable the Starter/Basic/Plus products.
 
@@ -66,6 +67,13 @@ adds `emotion_tags`, `voice_selection`, and `higher_voice_modules`, with
 `rollover_months: 1`; Starter and Basic use `rollover_months: 0`.
 Top-ups use a caller-selected quantity and `redeem_to_guild: true`.
 Names and prices in the Discord store are not used to identify a configuration.
+
+Each plan template sets `grant_settings.policy_name` to `starterGuild`,
+`basicGuild`, or `plusGuild`. This name selects grants in `bot/iam/policies.ts`.
+Existing guilds start free: old delivery snapshots without a policy name and old
+feature grants do not unlock the new packages. Use an explicit new-system launch
+cutoff; do not backfill old purchases to restore paid access. Token accounting
+remains separate. See [policy resolution](fulfillment-actions.md#named-policies-and-enforcement).
 
 ## 2. Prepare a guild purchase
 

@@ -8,7 +8,6 @@ import {
 } from "../../../../bot/modules/tts/tokenCost.ts";
 import type { TokenRate } from "../../../../supabase/models/tokenRates.ts";
 import { getSupabaseAdmin } from "../../../../supabase/client.ts";
-import { TTSModels } from "../../../../bot/types.ts";
 
 const elevenRate: TokenRate = {
   provider: "elevenlabs",
@@ -115,19 +114,16 @@ test("model rates share pending reads, refresh after TTL, and reject missing con
     },
   }));
   const [first, second] = await Promise.all([
-    getModelTokenRate(TTSModels.FishPro),
-    getModelTokenRate(TTSModels.FishPro),
+    getModelTokenRate("fish:s2.1-pro"),
+    getModelTokenRate("fish:s2.1-pro"),
   ]);
   assert.equal(first, second);
   assert.equal(reads, 1);
   now += 60_000;
   data = null;
-  await assert.rejects(getModelTokenRate(TTSModels.FishPro), /not configured/);
+  await assert.rejects(getModelTokenRate("fish:s2.1-pro"), /not configured/);
   assert.equal(reads, 2);
   data = { ...fishRate, tokens_numerator: 30 };
-  assert.equal(
-    (await getModelTokenRate(TTSModels.FishPro)).tokens_numerator,
-    30,
-  );
+  assert.equal((await getModelTokenRate("fish:s2.1-pro")).tokens_numerator, 30);
   assert.equal(reads, 3);
 });
