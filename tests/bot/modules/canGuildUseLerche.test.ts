@@ -3,9 +3,47 @@ import { test } from "node:test";
 import { getSupabaseAdmin } from "../../../supabase/client.ts";
 import { canGuildUseLerche } from "../../../bot/modules/canGuildUseLerche.ts";
 import { executeCommandSafely } from "../../../bot/events/interactionCreate/executeCommand.ts";
+import { ensureCommandPermissions } from "../../../bot/events/interactionCreate/permissions.ts";
 import messageEvent from "../../../bot/events/messageCreate/index.event.ts";
 import type { BotCommand, ExtendedClient } from "../../../bot/types.ts";
 import type { ChatInputCommandInteraction, Message } from "discord.js";
+
+test("owner permission override leaves the command free to reply and remains opt-in", async (t) => {
+  const previousOverride = process.env.ADMIN_OVERRIDE;
+  const previousOwner = process.env.ROSIE_ID;
+  t.after(() => {
+    if (previousOverride === undefined) delete process.env.ADMIN_OVERRIDE;
+    else process.env.ADMIN_OVERRIDE = previousOverride;
+    if (previousOwner === undefined) delete process.env.ROSIE_ID;
+    else process.env.ROSIE_ID = previousOwner;
+  });
+  process.env.ADMIN_OVERRIDE = "true";
+  process.env.ROSIE_ID = "owner";
+  let replies = 0;
+  const member = { id: "owner" };
+  const interaction = {
+    member,
+    memberPermissions: { has: () => false },
+    reply: async () => {
+      replies++;
+    },
+    editReply: async () => {
+      throw new Error("No initial reply exists");
+    },
+  } as unknown as ChatInputCommandInteraction;
+  const command = {
+    requirements: { userPermissions: ["Administrator"] },
+  } as BotCommand;
+
+  assert.equal(await ensureCommandPermissions(interaction, command), true);
+  assert.equal(replies, 0);
+  member.id = "other-user";
+  assert.equal(await ensureCommandPermissions(interaction, command), false);
+  member.id = "owner";
+  process.env.ADMIN_OVERRIDE = "false";
+  assert.equal(await ensureCommandPermissions(interaction, command), false);
+  assert.equal(replies, 2);
+});
 
 test("fresh guild bans block commands/messages, disconnect voice, and allow unbans", async (t) => {
   const oldUrl = process.env.SUPABASE_URL;

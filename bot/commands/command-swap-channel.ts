@@ -2,7 +2,7 @@ import { ChatInputCommandInteraction, SlashCommandBuilder } from "discord.js";
 import ClientInstance from "../modules/ClientInstance.ts";
 import invariant from "tiny-invariant";
 import { BotCommand } from "../types.ts";
-import { allowedToJoinChannel } from "../helpers/canLerchePerformAction.ts";
+import { canJoinChannel } from "../modules/permissions/middleware.ts";
 
 const command: BotCommand = {
   data: new SlashCommandBuilder()
@@ -41,7 +41,7 @@ const command: BotCommand = {
         return;
       }
 
-      const allowedResults = await allowedToJoinChannel(
+      const allowedResults = await canJoinChannel(
         ClientInstance,
         interaction.guild,
         voiceChannel,

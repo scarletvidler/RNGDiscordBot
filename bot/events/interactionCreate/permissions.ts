@@ -1,4 +1,4 @@
-import { MessageFlags, type ChatInputCommandInteraction } from "discord.js";
+import type { ChatInputCommandInteraction } from "discord.js";
 import isRosie from "../../helpers/isRosie.ts";
 import type { BotCommand } from "../../types.ts";
 
@@ -13,12 +13,7 @@ export async function ensureCommandPermissions(
   );
 
   if (missingPermissions.length > 0) {
-    if (isRosie(interaction.member as any) === true) {
-      await interaction.editReply({
-        content: `Overriding permissions for Rosie. Normally you would lack the following permissions to use this command: ${missingPermissions.join(", ")}`,
-      });
-      return true;
-    }
+    if (isRosie(interaction.member as any)) return true;
     await interaction.reply({
       content: `You lack the following permissions to use this command: ${missingPermissions.join(", ")}`,
     });
