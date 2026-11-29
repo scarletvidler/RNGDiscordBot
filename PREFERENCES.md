@@ -24,6 +24,8 @@ Entry format:
 
 ## Monetization
 
+- [confirmed] Keep bot application identity out of ordinary guild and purchase function arguments. Use configured identity at external API/database boundaries, validate startup configuration centrally, and avoid repeated application readiness or identity checks throughout commands, playback, and dispatch. Retain purchase scoping at the boundary. Scope: Lerche application-ID handling. Source: user requested a deep trace and removal of applicationId plumbing and repeated conditionals after approving simpler guild operations. Updated: 2026-11-29.
+
 - [confirmed] Start existing guilds on the free tier when introducing named IAM package policies. Do not grandfather legacy access or infer paid policies from old purchases; users have been told to cancel existing subscriptions in preparation. Scope: the new IAM monetization integration; supersedes earlier legacy-access preservation for this transition. Source: user explicitly requested a fresh free-tier starting point and removal of legacy checks. Updated: 2026-11-29.
 
 - [confirmed] Use the monetization table names `skus`, `sku_features`, `discord_purchases`, `discord_subscription_skus`, `discord_entitlements`, `purchase_deliveries`, and `purchase_features`. Merge subscription and one-time purchase records in `discord_purchases`, distinguished by `type`. Scope: monetization schema and documentation. Source: user approved the clearer names, chose `sku_features`, and requested implementation and migration of the unified purchase table. Updated: 2026-11-22.

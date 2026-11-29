@@ -4,8 +4,13 @@ Each grant/removal model has its own file under
 `supabase/models/fulfillmentActions/`: `grantTokens.ts`, `removeTokens.ts`,
 `grantFeatures.ts`, `removeFeatures.ts`, `grantPlan.ts`, and `removePlan.ts`.
 They use the normal Supabase client and explicit service-only RPCs. Calls take
-an application ID and entitlement ID; saved purchase state supplies the recipient
+an entitlement ID; configured `CLIENT_ID` supplies the application scope and saved purchase state supplies the recipient
 and settings. Database strings are never evaluated as code or module paths.
+
+The bot validates `CLIENT_ID` at startup. Commands and guild operations do not
+pass or repeatedly check application IDs; database models supply the configured
+scope. Incoming SKU/entitlement records and policy responses are checked at that
+boundary. Database application isolation remains enforced.
 
 Use the [SKU configuration guide](sku-fulfillment.md) to prepare actual products.
 Apply all pending migrations through the

@@ -39,7 +39,7 @@ const command: BotCommand = {
     ),
   async execute(interaction, client, guild) {
     await interaction.deferReply();
-    await refreshGuildState(guild, interaction.applicationId);
+    await refreshGuildState(guild);
     const selectedModel = interaction.options.getString("model-type", true);
     if (!isVoiceModuleId(selectedModel)) {
       await interaction.editReply("That TTS model is not supported.");

@@ -119,7 +119,7 @@ export class TTSInstance {
         }
 
         await this._setVoiceData();
-        await refreshGuildState(this.guild, this.client.application!.id);
+        await refreshGuildState(this.guild);
         const prepared = await prepareSpeech(
           this.message,
           this.voice,

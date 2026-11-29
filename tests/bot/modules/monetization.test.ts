@@ -75,6 +75,8 @@ function gate() {
 test("monetization uses queued model functions and Discord.js recovery", async (t) => {
   const oldUrl = process.env.SUPABASE_URL;
   const oldKey = process.env.SUPABASE_SECRET_KEY;
+  const oldClientId = process.env.CLIENT_ID;
+  process.env.CLIENT_ID = app;
   process.env.SUPABASE_URL = "https://example.supabase.co";
   process.env.SUPABASE_SECRET_KEY = "test-secret";
   const db = getSupabaseAdmin()!;
@@ -129,6 +131,8 @@ test("monetization uses queued model functions and Discord.js recovery", async (
     await stopDiscordMonetization();
     await keyedQueue.stop();
     db.rpc = originalRpc;
+    if (oldClientId === undefined) delete process.env.CLIENT_ID;
+    else process.env.CLIENT_ID = oldClientId;
     if (oldUrl === undefined) delete process.env.SUPABASE_URL;
     else process.env.SUPABASE_URL = oldUrl;
     if (oldKey === undefined) delete process.env.SUPABASE_SECRET_KEY;
@@ -201,7 +205,7 @@ test("monetization uses queued model functions and Discord.js recovery", async (
       await syncMonetization(client);
       await assert.rejects(
         recordEntitlement(client, entitlement({ applicationId: "999" })),
-        /Foreign/,
+        /another application/,
       );
       await assert.rejects(
         recordSubscription(client, subscription({ renewalSkuIds: ["999"] })),

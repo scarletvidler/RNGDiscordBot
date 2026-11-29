@@ -36,7 +36,7 @@ export async function handleTtsMessage(
         invariant(guild, "Guild not found in installedGuilds");
       } else {
         // Refresh mutable runtime fields at most once per minute per guild.
-        await refreshGuildState(guild, client.application!.id);
+        await refreshGuildState(guild);
       }
 
       if (hasReachedUsageLimit(guild)) {

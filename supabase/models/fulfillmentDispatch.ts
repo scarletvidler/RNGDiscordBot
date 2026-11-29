@@ -2,7 +2,6 @@ import { getSupabaseAdmin } from "../client.ts";
 import type { PurchaseFulfillment } from "./skuFulfillment.ts";
 
 export async function reconcilePurchaseFulfillment(
-  applicationId: string,
   entitlementId: string,
 ): Promise<PurchaseFulfillment | null> {
   const supabase = getSupabaseAdmin();
@@ -10,7 +9,7 @@ export async function reconcilePurchaseFulfillment(
 
   const { data, error } = await supabase
     .rpc("monetization_reconcile_fulfillment", {
-      app: applicationId,
+      app: process.env.CLIENT_ID!,
       entitlement: entitlementId,
     })
     .abortSignal(AbortSignal.timeout(12_000));
@@ -20,7 +19,6 @@ export async function reconcilePurchaseFulfillment(
 }
 
 export async function getFulfillmentEntitlements(
-  applicationId: string,
   after?: string,
   pageSize = 100,
 ): Promise<string[]> {
@@ -29,7 +27,7 @@ export async function getFulfillmentEntitlements(
 
   const { data, error } = await supabase
     .rpc("monetization_fulfillment_entitlements", {
-      app: applicationId,
+      app: process.env.CLIENT_ID!,
       after_id: after,
       page_size: pageSize,
     })
@@ -40,7 +38,6 @@ export async function getFulfillmentEntitlements(
 }
 
 export async function recordFulfillmentFailure(
-  applicationId: string,
   entitlementId: string,
   operationId: string,
   errorCode: "handler_failed" | "unsupported_action",
@@ -50,7 +47,7 @@ export async function recordFulfillmentFailure(
 
   const { error } = await supabase
     .rpc("monetization_fulfillment_failure", {
-      app: applicationId,
+      app: process.env.CLIENT_ID!,
       entitlement: entitlementId,
       operation: operationId,
       error_code: errorCode,
@@ -61,7 +58,6 @@ export async function recordFulfillmentFailure(
 }
 
 export async function completeNoopFulfillment(
-  applicationId: string,
   entitlementId: string,
 ): Promise<PurchaseFulfillment> {
   const supabase = getSupabaseAdmin();
@@ -69,7 +65,7 @@ export async function completeNoopFulfillment(
 
   const { data, error } = await supabase
     .rpc("monetization_complete_noop_fulfillment", {
-      app: applicationId,
+      app: process.env.CLIENT_ID!,
       entitlement: entitlementId,
     })
     .abortSignal(AbortSignal.timeout(12_000));

@@ -52,7 +52,7 @@ await upsertSkuAction({
 ```
 
 `upsertSkuAction` replaces the complete editable configuration. It is not a
-partial patch; pass all fields. `getSkuAction(applicationId, skuId)` returns the
+partial patch; pass all fields. `getSkuAction(skuId)` returns the
 saved row or `null` if none exists.
 
 For the agreed Starter/Basic/Plus templates, use
@@ -83,10 +83,7 @@ The explicit helper remains available for already-recorded purchases:
 ```ts
 import { createPurchaseFulfillment } from "../supabase/models/skuFulfillment.ts";
 
-const fulfillment = await createPurchaseFulfillment(
-  applicationId,
-  entitlementId,
-);
+const fulfillment = await createPurchaseFulfillment(entitlementId);
 ```
 
 This helper reads the saved entitlement and SKU configuration in the database.
@@ -141,7 +138,7 @@ does not silently rewrite benefits already promised to an existing entitlement.
 ```ts
 import { getPurchaseFulfillment } from "../supabase/models/skuFulfillment.ts";
 
-const fulfillment = await getPurchaseFulfillment(applicationId, entitlementId);
+const fulfillment = await getPurchaseFulfillment(entitlementId);
 ```
 
 It returns the saved row or `null`. The table also has fields for the eventual

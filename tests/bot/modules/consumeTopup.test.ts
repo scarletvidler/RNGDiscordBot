@@ -7,6 +7,8 @@ import { consumeDeliveredTopup } from "../../../bot/modules/consumeTopup.ts";
 test("consumption is acknowledged after Discord succeeds and recovers a lost response", async (t) => {
   const oldUrl = process.env.SUPABASE_URL;
   const oldKey = process.env.SUPABASE_SECRET_KEY;
+  const oldClientId = process.env.CLIENT_ID;
+  process.env.CLIENT_ID = "100";
   process.env.SUPABASE_URL = "https://example.supabase.co";
   process.env.SUPABASE_SECRET_KEY = "test-secret";
   const db = getSupabaseAdmin()!;
@@ -47,24 +49,23 @@ test("consumption is acknowledged after Discord succeeds and recovers a lost res
   } as unknown as Client;
   t.after(() => {
     db.rpc = originalRpc;
+    if (oldClientId === undefined) delete process.env.CLIENT_ID;
+    else process.env.CLIENT_ID = oldClientId;
     if (oldUrl === undefined) delete process.env.SUPABASE_URL;
     else process.env.SUPABASE_URL = oldUrl;
     if (oldKey === undefined) delete process.env.SUPABASE_SECRET_KEY;
     else process.env.SUPABASE_SECRET_KEY = oldKey;
   });
 
-  await assert.rejects(
-    consumeDeliveredTopup(client, "100", "200"),
-    /response lost/,
-  );
+  await assert.rejects(consumeDeliveredTopup(client, "200"), /response lost/);
   assert.deepEqual(calls, ["fetch", "consume"]);
   calls.length = 0;
-  await consumeDeliveredTopup(client, "100", "200");
+  await consumeDeliveredTopup(client, "200");
   assert.deepEqual(calls, ["fetch", "monetization_record_consumed_purchase"]);
   calls.length = 0;
   consumed = false;
   loseResponse = false;
-  await consumeDeliveredTopup(client, "100", "200");
+  await consumeDeliveredTopup(client, "200");
   assert.deepEqual(calls, [
     "fetch",
     "consume",
@@ -72,10 +73,6 @@ test("consumption is acknowledged after Discord succeeds and recovers a lost res
   ]);
   calls.length = 0;
   deleted = true;
-  await consumeDeliveredTopup(client, "100", "200");
+  await consumeDeliveredTopup(client, "200");
   assert.deepEqual(calls, ["fetch"]);
-  await assert.rejects(
-    consumeDeliveredTopup(client, "999", "200"),
-    /application/,
-  );
 });

@@ -9,7 +9,6 @@ import { policies } from "../iam/policies.ts";
 const GUILD_RUNTIME_CACHE_TTL_MS = 60 * 1_000;
 
 type RuntimeRefresh = {
-  applicationId: string;
   expiresAt: number;
   inFlight?: Promise<void>;
 };
@@ -28,7 +27,6 @@ export function applyGuildTokenState(
   const refresh = runtimeRefreshes.get(guild);
   if (refresh) {
     runtimeRefreshes.set(guild, {
-      applicationId: refresh.applicationId,
       expiresAt: refresh.expiresAt,
     });
   }
@@ -50,18 +48,9 @@ function updateGuildTokenState(
 
 export async function refreshGuildState(
   guild: DBGuildWithSettings,
-  applicationId: string,
 ): Promise<void> {
-  if (!applicationId) {
-    invalidateGuildRuntimeState(guild);
-    throw new Error("Missing guild application");
-  }
   const now = Date.now();
-  if (runtimeRefreshes.get(guild)?.applicationId !== applicationId) {
-    invalidateGuildRuntimeState(guild);
-  }
   const refresh = runtimeRefreshes.get(guild) ?? {
-    applicationId,
     expiresAt: 0,
   };
   runtimeRefreshes.set(guild, refresh);
@@ -74,11 +63,11 @@ export async function refreshGuildState(
     try {
       const [state, policy] = await Promise.all([
         getGuildTokenState(guild.id),
-        getGuildPolicy(applicationId, guild.id),
+        getGuildPolicy(guild.id),
       ]);
       // A purchase may have changed this guild while the read was pending.
       if (runtimeRefreshes.get(guild) !== refresh) {
-        return refreshGuildState(guild, applicationId);
+        return refreshGuildState(guild);
       }
       if (!state || state.id !== guild.id)
         throw new Error("Invalid guild token state");
@@ -95,7 +84,7 @@ export async function refreshGuildState(
       refresh.expiresAt = expiresAt;
     } catch (error) {
       if (runtimeRefreshes.get(guild) !== refresh) {
-        return refreshGuildState(guild, applicationId);
+        return refreshGuildState(guild);
       }
       invalidateGuildRuntimeState(guild);
       throw error;

@@ -9,6 +9,8 @@ import {
 import { can, selectVoice } from "../../../bot/iam/permissions.ts";
 
 test("attached policies expire and cannot be restored by stale concurrent reads", async (t) => {
+  const oldApp = process.env.CLIENT_ID;
+  process.env.CLIENT_ID = "100";
   const oldUrl = process.env.SUPABASE_URL;
   const oldKey = process.env.SUPABASE_SECRET_KEY;
   process.env.SUPABASE_URL = "https://example.supabase.co";
@@ -58,6 +60,8 @@ test("attached policies expire and cannot be restored by stale concurrent reads"
     },
   })) as unknown as typeof db.rpc;
   t.after(() => {
+    if (oldApp === undefined) delete process.env.CLIENT_ID;
+    else process.env.CLIENT_ID = oldApp;
     db.rpc = originalRpc;
     Date.now = originalNow;
     if (oldUrl === undefined) delete process.env.SUPABASE_URL;
@@ -69,7 +73,7 @@ test("attached policies expire and cannot be restored by stale concurrent reads"
   await t.test(
     "refresh attaches to the same guild and isolates guild objects",
     async () => {
-      await refreshGuildState(guild, "100");
+      await refreshGuildState(guild);
       assert.equal(can(guild, selectVoice), false);
       assert.equal(guild.settings.logging.token_balance, 85);
       next = async (args) => ({
@@ -80,9 +84,9 @@ test("attached policies expire and cannot be restored by stale concurrent reads"
         ...guild,
         settings: { ...guild.settings, logging: { ...guild.settings.logging } },
       };
-      await refreshGuildState(other, "101");
+      await refreshGuildState(other);
       assert.equal(can(other, selectVoice), true);
-      await refreshGuildState(guild, "100");
+      await refreshGuildState(guild);
       assert.equal(can(guild, selectVoice), false);
       assert.equal(calls, 2);
     },
@@ -99,16 +103,16 @@ test("attached policies expire and cannot be restored by stale concurrent reads"
         error: null,
       });
       invalidateGuildRuntimeState(guild);
-      await refreshGuildState(guild, "100");
+      await refreshGuildState(guild);
       next = async () => ({ data: null, error: new Error("unavailable") });
       now += 99;
-      await refreshGuildState(guild, "100");
+      await refreshGuildState(guild);
       assert.equal(can(guild, selectVoice), true);
       now++;
-      await assert.rejects(refreshGuildState(guild, "100"), /unavailable/);
+      await assert.rejects(refreshGuildState(guild), /unavailable/);
       assert.equal(can(guild, selectVoice), false);
       next = async () => ({ data: row(), error: null });
-      await refreshGuildState(guild, "100");
+      await refreshGuildState(guild);
       assert.equal(can(guild, selectVoice), false);
     },
   );
@@ -123,7 +127,7 @@ test("attached policies expire and cannot be restored by stale concurrent reads"
     ]) {
       next = async () => ({ data, error: null });
       invalidateGuildRuntimeState(guild);
-      await assert.rejects(refreshGuildState(guild, "100"));
+      await assert.rejects(refreshGuildState(guild));
       assert.equal(can(guild, selectVoice), false);
     }
   });
@@ -138,8 +142,8 @@ test("attached policies expire and cannot be restored by stale concurrent reads"
       next = () => pending;
       invalidateGuildRuntimeState(guild);
       const before = calls;
-      const first = refreshGuildState(guild, "100");
-      const second = refreshGuildState(guild, "100");
+      const first = refreshGuildState(guild);
+      const second = refreshGuildState(guild);
       assert.equal(calls, before + 1);
       next = async () => ({ data: row(), error: null });
       invalidateGuildRuntimeState(guild);

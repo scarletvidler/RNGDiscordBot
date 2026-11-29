@@ -3,7 +3,6 @@ import type { PurchaseFulfillment } from "../skuFulfillment.ts";
 
 /** Reverse the original token grant, including tokens already spent. */
 export async function removeTokens(
-  applicationId: string,
   entitlementId: string,
 ): Promise<PurchaseFulfillment> {
   const supabase = getSupabaseAdmin();
@@ -11,7 +10,7 @@ export async function removeTokens(
 
   const { data, error } = await supabase
     .rpc("monetization_remove_tokens", {
-      app: applicationId,
+      app: process.env.CLIENT_ID!,
       entitlement: entitlementId,
     })
     .abortSignal(AbortSignal.timeout(12_000));

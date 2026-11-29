@@ -3,7 +3,6 @@ import type { PurchaseFulfillment } from "../skuFulfillment.ts";
 
 /** Remove only the features supplied by this purchase. */
 export async function removeFeatures(
-  applicationId: string,
   entitlementId: string,
 ): Promise<PurchaseFulfillment> {
   const supabase = getSupabaseAdmin();
@@ -11,7 +10,7 @@ export async function removeFeatures(
 
   const { data, error } = await supabase
     .rpc("monetization_remove_features", {
-      app: applicationId,
+      app: process.env.CLIENT_ID!,
       entitlement: entitlementId,
     })
     .abortSignal(AbortSignal.timeout(12_000));

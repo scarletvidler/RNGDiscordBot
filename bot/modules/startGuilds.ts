@@ -73,7 +73,7 @@ export async function setUpExtendedGuild(
     }
 
     try {
-      await refreshGuildState(extendedGuild, client.application!.id);
+      await refreshGuildState(extendedGuild);
     } catch {
       // Keep the guild installed; IAM denies access until a read succeeds.
       console.error(`[iam] Could not load policy for guild ${guild.id}`);

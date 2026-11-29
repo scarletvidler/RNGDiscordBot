@@ -1,12 +1,12 @@
 import { getSupabaseAdmin } from "../client.ts";
 
-export async function getGuildPolicy(applicationId: string, guildId: string) {
+export async function getGuildPolicy(guildId: string) {
   const supabase = getSupabaseAdmin();
   if (!supabase) throw new Error("Supabase client not initialized");
 
   const { data, error } = await supabase
     .rpc("monetization_get_guild_policy", {
-      app: applicationId,
+      app: process.env.CLIENT_ID!,
       guild: guildId,
     })
     .abortSignal(AbortSignal.timeout(12_000));
@@ -19,7 +19,7 @@ export async function getGuildPolicy(applicationId: string, guildId: string) {
   } | null;
   if (
     !result ||
-    result.application_id !== applicationId ||
+    result.application_id !== process.env.CLIENT_ID ||
     result.guild_id !== guildId ||
     typeof result.policy_name !== "string" ||
     !(

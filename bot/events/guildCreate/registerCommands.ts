@@ -5,10 +5,5 @@ export async function registerGuildCommands(
   client: ExtendedClient,
   guildId: string,
 ): Promise<void> {
-  await registerSlashCommands(
-    client,
-    process.env.CLIENT_ID!,
-    [guildId],
-    process.env.BOT_TOKEN!,
-  );
+  await registerSlashCommands(client, [guildId], process.env.BOT_TOKEN!);
 }

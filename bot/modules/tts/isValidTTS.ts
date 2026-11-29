@@ -57,7 +57,7 @@ export default async function isValidTTS(
     }
   }
   if (message.member?.id !== ClientInstance.ownerId) {
-    await refreshGuildState(guild, message.client.application!.id).catch(() => {
+    await refreshGuildState(guild).catch(() => {
       throw new Error(
         "Could not verify this server's package. Please try again shortly.",
       );

@@ -8,11 +8,15 @@ import { getSupabaseAdmin } from "../../../supabase/client.ts";
 import { freeGuild } from "../../../bot/iam/policies.ts";
 
 test("voice commands deny unavailable benefits before provider calls or setting writes", async (t) => {
+  const oldApp = process.env.CLIENT_ID;
+  process.env.CLIENT_ID = "100";
   const oldUrl = process.env.SUPABASE_URL;
   const oldKey = process.env.SUPABASE_SECRET_KEY;
   process.env.SUPABASE_URL = "https://example.supabase.co";
   process.env.SUPABASE_SECRET_KEY = "test-secret";
   t.after(() => {
+    if (oldApp === undefined) delete process.env.CLIENT_ID;
+    else process.env.CLIENT_ID = oldApp;
     if (oldUrl === undefined) delete process.env.SUPABASE_URL;
     else process.env.SUPABASE_URL = oldUrl;
     if (oldKey === undefined) delete process.env.SUPABASE_SECRET_KEY;

@@ -10,6 +10,8 @@ import { can, useEmotionTags } from "../../../bot/iam/permissions.ts";
 test("fulfillment dispatcher uses saved actions and records bounded failure metadata", async (t) => {
   const oldUrl = process.env.SUPABASE_URL;
   const oldKey = process.env.SUPABASE_SECRET_KEY;
+  const oldClientId = process.env.CLIENT_ID;
+  process.env.CLIENT_ID = "100";
   process.env.SUPABASE_URL = "https://example.supabase.co";
   process.env.SUPABASE_SECRET_KEY = "test-secret";
   const db = getSupabaseAdmin()!;
@@ -70,12 +72,14 @@ test("fulfillment dispatcher uses saved actions and records bounded failure meta
   })) as unknown as typeof db.rpc;
   t.after(() => {
     db.rpc = originalRpc;
+    if (oldClientId === undefined) delete process.env.CLIENT_ID;
+    else process.env.CLIENT_ID = oldClientId;
     if (oldUrl === undefined) delete process.env.SUPABASE_URL;
     else process.env.SUPABASE_URL = oldUrl;
     if (oldKey === undefined) delete process.env.SUPABASE_SECRET_KEY;
     else process.env.SUPABASE_SECRET_KEY = oldKey;
   });
-  const dispatch = () => dispatchFulfillment(client, "100", "600");
+  const dispatch = () => dispatchFulfillment(client, "600");
   const reset = () => {
     row = initial();
     calls = [];
@@ -263,7 +267,7 @@ test("fulfillment dispatcher uses saved actions and records bounded failure meta
       assert.equal(logs.length, 1);
       assert.equal(logs[0].includes("private SQL"), false);
       await assert.rejects(
-        refreshGuildState(guild, "100"),
+        refreshGuildState(guild),
         (error) => error === handlerError,
       );
     },

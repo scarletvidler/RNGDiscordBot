@@ -3,10 +3,12 @@ import { test } from "node:test";
 import { readFile } from "node:fs/promises";
 import { PGlite } from "@electric-sql/pglite";
 import type {
-  RecordFilter,
+  RecordFilter as AppRecordFilter,
   SubscriptionRecord,
   OneTimePurchaseRecord,
 } from "../../supabase/models/monetization.ts";
+
+type RecordFilter = AppRecordFilter & { applicationId: string };
 
 interface SubscriptionSnapshot {
   applicationId: string;
@@ -52,8 +54,7 @@ interface MonetizationRpcClient {
   ): Promise<{ data: unknown; error: null }>;
 }
 
-// SQL lifecycle tests call the real transactional functions directly. Production
-// mapping and shared-client behavior are covered in monetizationConnection.test.ts.
+// SQL lifecycle tests exercise database scoping across applications directly.
 function createSqlStore(client: MonetizationRpcClient) {
   async function read<T>(kind: string, filter: RecordFilter): Promise<T[]> {
     return (

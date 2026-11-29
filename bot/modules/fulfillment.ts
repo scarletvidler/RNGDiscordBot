@@ -22,13 +22,9 @@ import {
 /** Called inside the existing entitlement queue, never starts a nested queue. */
 export async function dispatchFulfillment(
   client: Client,
-  applicationId: string,
   entitlementId: string,
 ): Promise<void> {
-  const fulfillment = await reconcilePurchaseFulfillment(
-    applicationId,
-    entitlementId,
-  );
+  const fulfillment = await reconcilePurchaseFulfillment(entitlementId);
   if (
     !fulfillment ||
     fulfillment.target_type !== "guild" ||
@@ -49,7 +45,7 @@ export async function dispatchFulfillment(
   const isPlan = fulfillment.action_snapshot.grant_action === "grant_plan";
   if (fulfillment.applied_state === fulfillment.desired_state) {
     if (fulfillment.applied_state === "granted") {
-      await finishTopupConsumption(client, applicationId, fulfillment);
+      await finishTopupConsumption(client, fulfillment);
     }
     // A plan keeps its entitlement across monthly renewals. The database grants
     // each billing period once, including when this purchase was already delivered.
@@ -79,16 +75,15 @@ export async function dispatchFulfillment(
 
   try {
     if (action === "none") {
-      await completeNoopFulfillment(applicationId, entitlementId);
+      await completeNoopFulfillment(entitlementId);
     } else if (handler) {
-      await handler(applicationId, entitlementId);
+      await handler(entitlementId);
     } else {
       throw new Error("Unsupported fulfillment action");
     }
   } catch (error) {
     // Never persist raw provider/SQL errors, which can contain private data.
     await recordFulfillmentFailure(
-      applicationId,
       entitlementId,
       fulfillment.operation_id,
       handler || action === "none" ? "handler_failed" : "unsupported_action",
@@ -97,14 +92,14 @@ export async function dispatchFulfillment(
   }
 
   if (!removing) {
-    await finishTopupConsumption(client, applicationId, fulfillment);
+    await finishTopupConsumption(client, fulfillment);
   }
 
   // Delivery has committed. Cache refresh failures must not turn it into a failed grant.
   if (!guild) return;
   invalidateGuildRuntimeState(guild);
   try {
-    await refreshGuildState(guild, applicationId);
+    await refreshGuildState(guild);
   } catch {
     console.error(
       "[monetization] fulfilled purchase cache refresh failed; next access will retry",
@@ -114,7 +109,6 @@ export async function dispatchFulfillment(
 
 async function finishTopupConsumption(
   client: Client,
-  applicationId: string,
   fulfillment: Awaited<ReturnType<typeof reconcilePurchaseFulfillment>>,
 ): Promise<void> {
   if (
@@ -125,11 +119,7 @@ async function finishTopupConsumption(
   }
 
   try {
-    await consumeDeliveredTopup(
-      client,
-      applicationId,
-      fulfillment.entitlement_id,
-    );
+    await consumeDeliveredTopup(client, fulfillment.entitlement_id);
   } catch {
     // Tokens have committed. Recovery will retry the Discord acknowledgement.
     console.error(

@@ -3,7 +3,6 @@ import type { PurchaseFulfillment } from "../skuFulfillment.ts";
 
 /** Grant plan features and the current billing period's allowance once. */
 export async function grantPlan(
-  applicationId: string,
   entitlementId: string,
 ): Promise<PurchaseFulfillment> {
   const supabase = getSupabaseAdmin();
@@ -11,7 +10,7 @@ export async function grantPlan(
 
   const { data, error } = await supabase
     .rpc("monetization_grant_plan", {
-      app: applicationId,
+      app: process.env.CLIENT_ID!,
       entitlement: entitlementId,
     })
     .abortSignal(AbortSignal.timeout(12_000));

@@ -2,7 +2,6 @@ import { getSupabaseAdmin } from "../client.ts";
 import type { PurchaseFulfillment } from "./skuFulfillment.ts";
 
 export async function redeemTopup(
-  applicationId: string,
   entitlementId: string,
   buyerId: string,
   guildId: string,
@@ -12,7 +11,7 @@ export async function redeemTopup(
 
   const { data, error } = await supabase
     .rpc("monetization_redeem_topup", {
-      app: applicationId,
+      app: process.env.CLIENT_ID!,
       entitlement: entitlementId,
       buyer: buyerId,
       guild: guildId,
@@ -24,7 +23,6 @@ export async function redeemTopup(
 }
 
 export async function getSubscriptionEntitlements(
-  applicationId: string,
   subscriptionId: string,
 ): Promise<string[]> {
   const supabase = getSupabaseAdmin();
@@ -32,7 +30,7 @@ export async function getSubscriptionEntitlements(
 
   const { data, error } = await supabase
     .rpc("monetization_get_subscription_entitlements", {
-      app: applicationId,
+      app: process.env.CLIENT_ID!,
       subscription: subscriptionId,
     })
     .abortSignal(AbortSignal.timeout(12_000));
@@ -42,7 +40,6 @@ export async function getSubscriptionEntitlements(
 }
 
 export async function getPendingConsumptions(
-  applicationId: string,
   after?: string,
   pageSize = 100,
 ): Promise<string[]> {
@@ -51,7 +48,7 @@ export async function getPendingConsumptions(
 
   const { data, error } = await supabase
     .rpc("monetization_pending_consumptions", {
-      app: applicationId,
+      app: process.env.CLIENT_ID!,
       after_id: after,
       page_size: pageSize,
     })
@@ -63,7 +60,6 @@ export async function getPendingConsumptions(
 
 /** Call only after Discord acknowledges consuming an already delivered top-up. */
 export async function recordConsumedPurchase(
-  applicationId: string,
   entitlementId: string,
 ): Promise<void> {
   const supabase = getSupabaseAdmin();
@@ -71,7 +67,7 @@ export async function recordConsumedPurchase(
 
   const { error } = await supabase
     .rpc("monetization_record_consumed_purchase", {
-      app: applicationId,
+      app: process.env.CLIENT_ID!,
       entitlement: entitlementId,
     })
     .abortSignal(AbortSignal.timeout(12_000));

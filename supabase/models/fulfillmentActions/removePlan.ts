@@ -3,7 +3,6 @@ import type { PurchaseFulfillment } from "../skuFulfillment.ts";
 
 /** End plan access and remove the applicable plan allowance. */
 export async function removePlan(
-  applicationId: string,
   entitlementId: string,
 ): Promise<PurchaseFulfillment> {
   const supabase = getSupabaseAdmin();
@@ -11,7 +10,7 @@ export async function removePlan(
 
   const { data, error } = await supabase
     .rpc("monetization_remove_plan", {
-      app: applicationId,
+      app: process.env.CLIENT_ID!,
       entitlement: entitlementId,
     })
     .abortSignal(AbortSignal.timeout(12_000));

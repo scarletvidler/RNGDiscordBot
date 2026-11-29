@@ -96,19 +96,25 @@ async function loadEvents(dir: string): Promise<void> {
 await loadEvents(eventsDir);
 
 export async function startBot(): Promise<void> {
+  if (!process.env.CLIENT_ID || !/^[0-9]{1,20}$/.test(process.env.CLIENT_ID)) {
+    throw new Error("CLIENT_ID must identify this Discord bot application");
+  }
   keyedQueue.start();
   ClientInstance.once("clientReady", async () => {
+    if (ClientInstance.application!.id !== process.env.CLIENT_ID) {
+      console.error("CLIENT_ID does not match the logged-in Discord bot");
+      ClientInstance.removeAllListeners();
+      void keyedQueue.stop();
+      ClientInstance.destroy();
+      process.exitCode = 1;
+      return;
+    }
     console.log(`🤖 Logged in as ${ClientInstance.user?.tag}`);
     startTopGgStatsReporter(ClientInstance);
 
     const guildIds = await startGuilds(ClientInstance);
     startDiscordMonetization(ClientInstance);
-    registerSlashCommands(
-      ClientInstance,
-      process.env.CLIENT_ID!,
-      guildIds,
-      process.env.BOT_TOKEN!,
-    );
+    registerSlashCommands(ClientInstance, guildIds, process.env.BOT_TOKEN!);
 
     ClientInstance.user!.setPresence({
       activities: [
@@ -121,7 +127,7 @@ export async function startBot(): Promise<void> {
     });
 
     ClientInstance.user!.setStatus("online");
-    ClientInstance.application?.edit({
+    ClientInstance.application!.edit({
       tags: ["tts", "utility", "accessibility", "voice", "social"],
     });
   });

@@ -45,7 +45,11 @@ export interface PurchaseFulfillment {
   desired_state: "granted" | "removed";
   applied_state: "ungranted" | "granted" | "removed";
   processing_status:
-    "pending" | "running" | "succeeded" | "failed" | "awaiting_recipient";
+    | "pending"
+    | "running"
+    | "succeeded"
+    | "failed"
+    | "awaiting_recipient";
   operation_id: string;
   grant_result: Json | null;
   attempt_count: number;
@@ -71,15 +75,15 @@ export async function upsertSkuAction(
   return data as unknown as SkuAction;
 }
 
-export async function getSkuAction(
-  applicationId: string,
-  skuId: string,
-): Promise<SkuAction | null> {
+export async function getSkuAction(skuId: string): Promise<SkuAction | null> {
   const supabase = getSupabaseAdmin();
   if (!supabase) throw new Error("Supabase client not initialized");
 
   const { data, error } = await supabase
-    .rpc("monetization_get_sku_action", { app: applicationId, sku: skuId })
+    .rpc("monetization_get_sku_action", {
+      app: process.env.CLIENT_ID!,
+      sku: skuId,
+    })
     .abortSignal(AbortSignal.timeout(12_000));
 
   if (error) throw error;
@@ -88,7 +92,6 @@ export async function getSkuAction(
 
 /** Prepare state for an already-recorded purchase. This does not execute an action. */
 export async function createPurchaseFulfillment(
-  applicationId: string,
   entitlementId: string,
   target?: FulfillmentTarget,
 ): Promise<PurchaseFulfillment | null> {
@@ -97,7 +100,7 @@ export async function createPurchaseFulfillment(
 
   const { data, error } = await supabase
     .rpc("monetization_create_purchase_fulfillment", {
-      app: applicationId,
+      app: process.env.CLIENT_ID!,
       entitlement: entitlementId,
       target_type: target?.type ?? null,
       target_id: target?.id ?? null,
@@ -109,7 +112,6 @@ export async function createPurchaseFulfillment(
 }
 
 export async function getPurchaseFulfillment(
-  applicationId: string,
   entitlementId: string,
 ): Promise<PurchaseFulfillment | null> {
   const supabase = getSupabaseAdmin();
@@ -117,7 +119,7 @@ export async function getPurchaseFulfillment(
 
   const { data, error } = await supabase
     .rpc("monetization_get_purchase_fulfillment", {
-      app: applicationId,
+      app: process.env.CLIENT_ID!,
       entitlement: entitlementId,
     })
     .abortSignal(AbortSignal.timeout(12_000));

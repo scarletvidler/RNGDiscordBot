@@ -34,7 +34,6 @@ let timer: NodeJS.Timeout | undefined;
 let recovery: Promise<void> | undefined;
 let catalogRefresh: Promise<void> | undefined;
 let catalog = new Map<string, SKU>();
-let catalogApplicationId: string | undefined;
 let stopped = false;
 let lastObservation = 0;
 
@@ -42,11 +41,6 @@ let lastObservation = 0;
 function observationTime(): string {
   lastObservation = Math.max(Date.now(), lastObservation + 1);
   return new Date(lastObservation).toISOString();
-}
-
-function getApplication(client: Client) {
-  if (!client.application) throw new Error("Discord application is not ready");
-  return client.application;
 }
 
 function reportFailure(operation: string): void {
@@ -66,10 +60,10 @@ async function refreshCatalog(client: Client): Promise<void> {
 }
 
 async function fetchCatalog(client: Client): Promise<void> {
-  const application = getApplication(client);
+  const application = client.application!;
   const observedAt = observationTime();
   const skus = await application.fetchSKUs();
-  await upsertMonetizationSkus(application.id, [...skus.values()], observedAt);
+  await upsertMonetizationSkus([...skus.values()], observedAt);
 
   catalog = new Map(
     [...skus].filter(([, sku]) =>
@@ -78,7 +72,6 @@ async function fetchCatalog(client: Client): Promise<void> {
       ),
     ),
   );
-  catalogApplicationId = application.id;
 }
 
 async function ensureSkus(
@@ -86,16 +79,11 @@ async function ensureSkus(
   skuIds: readonly string[],
   subscription = false,
 ): Promise<void> {
-  const applicationId = getApplication(client).id;
-  if (
-    catalogApplicationId !== applicationId ||
-    skuIds.some((skuId) => !catalog.has(skuId))
-  ) {
+  if (skuIds.some((skuId) => !catalog.has(skuId))) {
     await refreshCatalog(client);
   }
 
   if (
-    catalogApplicationId !== applicationId ||
     !skuIds.length ||
     skuIds.some(
       (skuId) =>
@@ -114,19 +102,15 @@ export async function recordEntitlement(
   observedAt = observationTime(),
 ): Promise<void> {
   if (stopped) throw new Error("Monetization stopped");
-  const applicationId = getApplication(client).id;
-  if (entitlement.applicationId !== applicationId) {
-    throw new Error("Foreign entitlement application");
-  }
 
   // Discord may mutate cached objects while a previous write is still queued.
   const record = { ...entitlement };
   await keyedQueue.run(
-    `monetization:${applicationId}:entitlement:${entitlement.id}`,
+    `monetization:entitlement:${entitlement.id}`,
     async () => {
       await ensureSkus(client, [record.skuId]);
-      await upsertEntitlement(applicationId, record, observedAt, deleted);
-      await dispatchFulfillment(client, applicationId, record.id);
+      await upsertEntitlement(record, observedAt, deleted);
+      await dispatchFulfillment(client, record.id);
     },
   );
 }
@@ -138,7 +122,6 @@ export async function recordSubscription(
   observedAt = observationTime(),
 ): Promise<void> {
   if (stopped) throw new Error("Monetization stopped");
-  const applicationId = getApplication(client).id;
   const record = {
     ...subscription,
     skuIds: [...subscription.skuIds],
@@ -148,23 +131,19 @@ export async function recordSubscription(
       : null,
   };
   await keyedQueue.run(
-    `monetization:${applicationId}:subscription:${subscription.id}`,
+    `monetization:subscription:${subscription.id}`,
     async () => {
       await ensureSkus(
         client,
         [...record.skuIds, ...(record.renewalSkuIds ?? [])],
         true,
       );
-      await upsertSubscription(applicationId, record, observedAt, deleted);
+      await upsertSubscription(record, observedAt, deleted);
 
-      const entitlementIds = await getSubscriptionEntitlements(
-        applicationId,
-        record.id,
-      );
+      const entitlementIds = await getSubscriptionEntitlements(record.id);
       for (const entitlementId of entitlementIds) {
-        await keyedQueue.run(
-          `monetization:${applicationId}:entitlement:${entitlementId}`,
-          () => dispatchFulfillment(client, applicationId, entitlementId),
+        await keyedQueue.run(`monetization:entitlement:${entitlementId}`, () =>
+          dispatchFulfillment(client, entitlementId),
         );
       }
     },
@@ -178,33 +157,27 @@ export async function redeemGuildTopup(
   guildId: string,
 ): Promise<void> {
   if (stopped) throw new Error("Monetization stopped");
-  const application = getApplication(client);
+  const application = client.application!;
   const observedAt = observationTime();
   const entitlement = await application.entitlements.fetch({
     entitlement: entitlementId,
     force: true,
     cache: false,
   });
-  if (
-    entitlement.applicationId !== application.id ||
-    entitlement.userId !== buyerId
-  ) {
+  if (entitlement.userId !== buyerId) {
     throw new Error("This top-up does not belong to the buyer");
   }
 
   const record = { ...entitlement };
   await keyedQueue.run(
-    `monetization:${application.id}:entitlement:${entitlementId}`,
+    `monetization:entitlement:${entitlementId}`,
     async () => {
       await ensureSkus(client, [record.skuId]);
-      await upsertEntitlement(application.id, record, observedAt);
-      await redeemTopup(application.id, entitlementId, buyerId, guildId);
-      await dispatchFulfillment(client, application.id, entitlementId);
+      await upsertEntitlement(record, observedAt);
+      await redeemTopup(entitlementId, buyerId, guildId);
+      await dispatchFulfillment(client, entitlementId);
 
-      const fulfillment = await getPurchaseFulfillment(
-        application.id,
-        entitlementId,
-      );
+      const fulfillment = await getPurchaseFulfillment(entitlementId);
       if (
         fulfillment?.applied_state !== "granted" ||
         fulfillment.target_id !== guildId
@@ -220,7 +193,7 @@ export async function redeemAvailableGuildTopups(
   buyerId: string,
   guildId: string,
 ): Promise<{ redeemed: number; failed: number }> {
-  const application = getApplication(client);
+  const application = client.application!;
   let after: string | undefined;
   let redeemed = 0;
   let failed = 0;
@@ -242,7 +215,7 @@ export async function redeemAvailableGuildTopups(
         entitlement.deleted
       )
         continue;
-      const config = await getSkuAction(application.id, entitlement.skuId);
+      const config = await getSkuAction(entitlement.skuId);
       if (
         !config?.enabled ||
         config.grant_action !== "grant_tokens" ||
@@ -284,7 +257,7 @@ function getNextPageCursor(
 }
 
 async function recoverPurchases(client: Client): Promise<void> {
-  const application = getApplication(client);
+  const application = client.application!;
   await refreshCatalog(client);
   let failures = 0;
   let after: string | undefined;
@@ -315,7 +288,7 @@ async function recoverPurchases(client: Client): Promise<void> {
   // Saved beneficiaries also discover subscriptions whose live events were missed.
   after = undefined;
   for (let page = 0; page < MAX_PAGES && !stopped; page++) {
-    const userIds = await getKnownPurchasers(application.id, after, PAGE_SIZE);
+    const userIds = await getKnownPurchasers(after, PAGE_SIZE);
     for (const userId of userIds) {
       for (const sku of catalog.values()) {
         if (stopped) return;
@@ -362,7 +335,7 @@ async function recoverSubscriptions(
       cache: false,
     };
     const subscriptions =
-      await getApplication(client).subscriptions.fetch(options);
+      await client.application!.subscriptions.fetch(options);
     for (const subscription of subscriptions.values()) {
       if (stopped) return;
       try {
@@ -408,20 +381,15 @@ async function recoverMonetization(client: Client): Promise<void> {
   }
   // Local durable work must recover even when Discord's API is unavailable.
   try {
-    const applicationId = getApplication(client).id;
     let after: string | undefined;
     for (let page = 0; page < MAX_PAGES && !stopped; page++) {
-      const entitlementIds = await getFulfillmentEntitlements(
-        applicationId,
-        after,
-        PAGE_SIZE,
-      );
+      const entitlementIds = await getFulfillmentEntitlements(after, PAGE_SIZE);
       for (const entitlementId of entitlementIds) {
         if (stopped) return;
         try {
           await keyedQueue.run(
-            `monetization:${applicationId}:entitlement:${entitlementId}`,
-            () => dispatchFulfillment(client, applicationId, entitlementId),
+            `monetization:entitlement:${entitlementId}`,
+            () => dispatchFulfillment(client, entitlementId),
           );
         } catch {
           failed = true;
@@ -444,20 +412,15 @@ async function recoverMonetization(client: Client): Promise<void> {
   // Discord consumption can fail after tokens commit. Retry it independently;
   // a consumed entitlement is acknowledged locally without granting tokens again.
   try {
-    const applicationId = getApplication(client).id;
     let after: string | undefined;
     for (let page = 0; page < MAX_PAGES && !stopped; page++) {
-      const entitlementIds = await getPendingConsumptions(
-        applicationId,
-        after,
-        PAGE_SIZE,
-      );
+      const entitlementIds = await getPendingConsumptions(after, PAGE_SIZE);
       for (const entitlementId of entitlementIds) {
         if (stopped) return;
         try {
           await keyedQueue.run(
-            `monetization:${applicationId}:entitlement:${entitlementId}`,
-            () => consumeDeliveredTopup(client, applicationId, entitlementId),
+            `monetization:entitlement:${entitlementId}`,
+            () => consumeDeliveredTopup(client, entitlementId),
           );
         } catch {
           failed = true;

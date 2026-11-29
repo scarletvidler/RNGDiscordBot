@@ -3,7 +3,6 @@ import type { PurchaseFulfillment } from "../skuFulfillment.ts";
 
 /** Apply the saved token grant to the fulfillment's guild allowance. */
 export async function grantTokens(
-  applicationId: string,
   entitlementId: string,
 ): Promise<PurchaseFulfillment> {
   const supabase = getSupabaseAdmin();
@@ -11,7 +10,7 @@ export async function grantTokens(
 
   const { data, error } = await supabase
     .rpc("monetization_grant_tokens", {
-      app: applicationId,
+      app: process.env.CLIENT_ID!,
       entitlement: entitlementId,
     })
     .abortSignal(AbortSignal.timeout(12_000));

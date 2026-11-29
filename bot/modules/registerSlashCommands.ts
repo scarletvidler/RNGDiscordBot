@@ -4,7 +4,6 @@ import { apiConnect } from "../api/apiConnect.ts";
 
 export async function registerSlashCommands(
   client: ExtendedClient,
-  clientId: string,
   guildIds: string[],
   token: string,
 ): Promise<void> {
@@ -16,7 +15,7 @@ export async function registerSlashCommands(
         .map((cmd) => cmd.data.toJSON());
       console.log(`Adding commands for guild 📢 ${guildId}...`);
       const data = (await rest.put(
-        Routes.applicationGuildCommands(clientId, guildId),
+        Routes.applicationGuildCommands(client.application!.id, guildId),
         { body: commandsJson },
       )) as unknown[];
       console.log(

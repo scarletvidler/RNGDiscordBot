@@ -172,10 +172,7 @@ export async function configurePlans(options: ConfigurePlanOptions) {
   const actions = buildPlanActions(options);
   const supabase = getSupabaseAdmin();
   if (!supabase) throw new Error("Supabase client not initialized");
-  if (
-    process.env.CLIENT_ID &&
-    process.env.CLIENT_ID !== options.applicationId
-  ) {
+  if (process.env.CLIENT_ID !== options.applicationId) {
     throw new Error("--app must match CLIENT_ID in the selected environment.");
   }
 
@@ -216,7 +213,7 @@ export async function configurePlans(options: ConfigurePlanOptions) {
 
     let existing;
     try {
-      existing = await getSkuAction(action.application_id, action.sku_id);
+      existing = await getSkuAction(action.sku_id);
     } catch {
       throw new Error(
         `Could not read the existing configuration for SKU ${sku.id}.`,

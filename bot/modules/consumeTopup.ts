@@ -4,13 +4,9 @@ import { recordConsumedPurchase } from "../../supabase/models/planPurchases.ts";
 /** Called only after durable token delivery, under the entitlement's queue key. */
 export async function consumeDeliveredTopup(
   client: Client,
-  applicationId: string,
   entitlementId: string,
 ): Promise<void> {
-  const application = client.application;
-  if (application?.id !== applicationId) {
-    throw new Error("Discord application is not ready");
-  }
+  const application = client.application!;
 
   // A previous consume may have succeeded even if its response was lost.
   const entitlement = await application.entitlements.fetch({
@@ -23,5 +19,5 @@ export async function consumeDeliveredTopup(
     await application.entitlements.consume(entitlementId);
   }
 
-  await recordConsumedPurchase(applicationId, entitlementId);
+  await recordConsumedPurchase(entitlementId);
 }

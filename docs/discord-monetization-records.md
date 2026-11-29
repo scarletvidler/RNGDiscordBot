@@ -53,7 +53,7 @@ The catalog is fetched for product names and application SKU metadata.
 
 Ordering uses the bot-wide queue in `bot/helpers/keyedQueue.ts`. `startBot()`
 initializes it before Discord login; monetization only submits work using
-`keyedQueue.run(key, work)`. Its keys include the feature, application ID, record
+`keyedQueue.run(key, work)`. Its keys include the feature and record
 type, and record ID. Other features can use the same helper with their own keys:
 
 ```ts
@@ -93,11 +93,9 @@ import {
 } from "../supabase/models/monetization.ts";
 
 const subscriptions = await getSubscriptions({
-  applicationId,
   userId,
 });
 const purchases = await getOneTimePurchases({
-  applicationId,
   guildId,
 });
 ```

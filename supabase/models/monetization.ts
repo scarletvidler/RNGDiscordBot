@@ -40,7 +40,6 @@ export interface OneTimePurchaseRecord extends PurchaseRecord {
 }
 
 export interface RecordFilter {
-  applicationId: string;
   userId?: string;
   guildId?: string;
   after?: string;
@@ -52,21 +51,20 @@ function createdAt(id: string): string {
 }
 
 export async function upsertMonetizationSkus(
-  applicationId: string,
   skus: readonly SKU[],
   observedAt: string,
 ): Promise<void> {
   const supabase = getSupabaseAdmin();
   if (!supabase) throw new Error("Supabase client not initialized");
 
-  if (skus.some((sku) => sku.applicationId !== applicationId)) {
+  if (skus.some((sku) => sku.applicationId !== process.env.CLIENT_ID)) {
     throw new Error("SKU belongs to another application");
   }
 
   const records = skus
     .filter((sku) => sku.type !== SKUType.SubscriptionGroup)
     .map((sku) => ({
-      applicationId,
+      applicationId: process.env.CLIENT_ID!,
       id: sku.id,
       name: sku.name,
       type: sku.type,
@@ -85,7 +83,6 @@ export async function upsertMonetizationSkus(
 }
 
 export async function upsertEntitlement(
-  applicationId: string,
   value: Pick<
     Entitlement,
     | "id"
@@ -102,7 +99,7 @@ export async function upsertEntitlement(
   observedAt: string,
   deleted = false,
 ): Promise<void> {
-  if (value.applicationId !== applicationId) {
+  if (value.applicationId !== process.env.CLIENT_ID) {
     throw new Error("Entitlement belongs to another application");
   }
   if (!value.userId && !value.guildId) {
@@ -115,7 +112,7 @@ export async function upsertEntitlement(
   const { error } = await supabase
     .rpc("monetization_apply_entitlement", {
       r: {
-        applicationId,
+        applicationId: process.env.CLIENT_ID!,
         id: value.id,
         skuId: value.skuId,
         userId: value.userId ?? null,
@@ -141,7 +138,6 @@ export async function upsertEntitlement(
 }
 
 export async function upsertSubscription(
-  applicationId: string,
   value: Pick<
     Subscription,
     | "id"
@@ -163,7 +159,7 @@ export async function upsertSubscription(
   const { error } = await supabase
     .rpc("monetization_apply_subscription", {
       r: {
-        applicationId,
+        applicationId: process.env.CLIENT_ID!,
         id: value.id,
         userId: value.userId,
         skuIds: value.skuIds,
@@ -191,7 +187,6 @@ export async function upsertSubscription(
 }
 
 export async function getKnownPurchasers(
-  applicationId: string,
   after?: string,
   limit = 100,
 ): Promise<string[]> {
@@ -200,7 +195,7 @@ export async function getKnownPurchasers(
 
   const { data, error } = await supabase
     .rpc("monetization_known_purchasers", {
-      app: applicationId,
+      app: process.env.CLIENT_ID!,
       after_id: after ?? null,
       page_size: limit,
     })
@@ -219,7 +214,7 @@ export async function getSubscriptions(
   const { data, error } = await supabase
     .rpc("monetization_read_records", {
       kind: "subscriptions",
-      app: filter.applicationId,
+      app: process.env.CLIENT_ID!,
       usr: filter.userId ?? null,
       guild: filter.guildId ?? null,
       after_id: filter.after ?? null,
@@ -240,7 +235,7 @@ export async function getOneTimePurchases(
   const { data, error } = await supabase
     .rpc("monetization_read_records", {
       kind: "one_time_purchases",
-      app: filter.applicationId,
+      app: process.env.CLIENT_ID!,
       usr: filter.userId ?? null,
       guild: filter.guildId ?? null,
       after_id: filter.after ?? null,
