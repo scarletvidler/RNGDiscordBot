@@ -3,6 +3,123 @@ import { test } from "node:test";
 import { readFile } from "node:fs/promises";
 import { setTimeout } from "node:timers/promises";
 import { PGlite } from "@electric-sql/pglite";
+import { VOICE_MODULES } from "../../bot/iam/objects.ts";
+
+test("IAM model migration preserves voices, updates defaults, and rolls back unknown IDs", async (t) => {
+  const db = new PGlite();
+  t.after(() => db.close());
+  const migration = await readFile(
+    new URL(
+      "../../supabase/migrations/20261129010000_iam_voice_module_ids.sql",
+      import.meta.url,
+    ),
+    "utf8",
+  );
+  await db.exec(`
+    create table public.guild_tts_settings (
+      guild_id text primary key,
+      tts_model text not null default 'eleven_flash_v2_5',
+      default_voice_id text not null
+    );
+    create table public.guild_voices (
+      guild_id text not null,
+      owner_id text not null,
+      owner_type text not null,
+      voice_provider text not null default 'eleven_v3',
+      voice_id text not null,
+      primary key (guild_id, owner_id, owner_type)
+    );
+  `);
+  const models = [
+    ["eleven_v3", "elevenlabs:eleven_v3"],
+    ["eleven_flash_v2_5", "elevenlabs:eleven_flash_v2_5"],
+    ["Fish: s2.1-pro", "fish:s2.1-pro"],
+    ...Object.keys(VOICE_MODULES).map((id) => [id, id]),
+  ];
+  for (const [oldId] of models) {
+    await db.query("insert into guild_tts_settings values ($1, $1, $2)", [
+      oldId,
+      `voice-${oldId}`,
+    ]);
+    for (const owner of ["user", "role"]) {
+      await db.query(
+        "insert into guild_voices values ($1, 'owner', $2, $1, $3)",
+        [oldId, owner, `voice-${oldId}`],
+      );
+    }
+  }
+
+  for (const [table, column] of [
+    ["guild_tts_settings", "tts_model"],
+    ["guild_voices", "voice_provider"],
+  ]) {
+    await db.exec(
+      `update ${table} set ${column} = 'unknown-model' where guild_id = 'eleven_v3'`,
+    );
+    await assert.rejects(db.exec(migration), /Unknown voice module IDs remain/);
+    await db.exec("rollback");
+    assert.deepEqual(
+      (
+        await db.query(
+          "select tts_model from guild_tts_settings where guild_id = 'Fish: s2.1-pro'",
+        )
+      ).rows,
+      [{ tts_model: "Fish: s2.1-pro" }],
+    );
+    await db.exec(
+      `update ${table} set ${column} = 'eleven_v3' where guild_id = 'eleven_v3'`,
+    );
+  }
+
+  await db.exec(migration);
+  for (const [oldId, moduleId] of models) {
+    assert.deepEqual(
+      (
+        await db.query(
+          "select tts_model, default_voice_id from guild_tts_settings where guild_id = $1",
+          [oldId],
+        )
+      ).rows,
+      [{ tts_model: moduleId, default_voice_id: `voice-${oldId}` }],
+    );
+    assert.deepEqual(
+      (
+        await db.query(
+          "select owner_type, voice_provider, voice_id from guild_voices where guild_id = $1 order by owner_type",
+          [oldId],
+        )
+      ).rows,
+      [
+        {
+          owner_type: "role",
+          voice_provider: moduleId,
+          voice_id: `voice-${oldId}`,
+        },
+        {
+          owner_type: "user",
+          voice_provider: moduleId,
+          voice_id: `voice-${oldId}`,
+        },
+      ],
+    );
+  }
+  assert.deepEqual(
+    (
+      await db.query(
+        "insert into guild_tts_settings (guild_id, default_voice_id) values ('new', 'voice') returning tts_model",
+      )
+    ).rows,
+    [{ tts_model: "elevenlabs:eleven_flash_v2_5" }],
+  );
+  assert.deepEqual(
+    (
+      await db.query(
+        "insert into guild_voices (guild_id, owner_id, owner_type, voice_id) values ('new', 'owner', 'user', 'voice') returning voice_provider",
+      )
+    ).rows,
+    [{ voice_provider: "elevenlabs:eleven_v3" }],
+  );
+});
 
 test("guild policies follow valid purchases without changing token accounting", async (t) => {
   const db = new PGlite();
