@@ -15,8 +15,10 @@ import {
   syncGuildTTSSettingsWithDB,
 } from "../../supabase/models/guilds.ts";
 import { getDefaultVoiceId } from "../config/defaults.ts";
+import { autocompleteVoiceModels } from "../modules/autocompleteVoiceModels.ts";
 
 const command: BotCommand = {
+  autocomplete: autocompleteVoiceModels,
   data: new SlashCommandBuilder()
     .setName("config-default-voice")
     .setDescription("Sets the default TTS model and voice for this server.")
@@ -25,14 +27,7 @@ const command: BotCommand = {
         .setName("model")
         .setDescription("The default TTS model.")
         .setRequired(true)
-        .addChoices(
-          ...Object.entries(VOICE_MODULES)
-            .filter(([, module]) => module.integrated)
-            .map(([value, module]) => ({
-              name: module.name,
-              value,
-            })),
-        ),
+        .setAutocomplete(true),
     )
     .addStringOption((option) =>
       option

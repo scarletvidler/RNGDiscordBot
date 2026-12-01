@@ -58,6 +58,8 @@ Entry format:
 
 ## Formatting
 
+- [confirmed] Keep voice generation HTTP-only; do not integrate WebSocket-only models. Scope: Lerche provider integrations. Source: user explicitly chose to keep HTTP-only support and add ElevenLabs v4 when asked about Turbo and Conversational models. Updated: 2026-12-01.
+
 - [confirmed] Lerche's Discord presence should always display her current running version. Automatically advance the version for each commit, while allowing manual larger version changes. Scope: bot version reporting and release workflow. Source: user explicitly chose automatic per-commit versions with manual bigger number changes. Updated: 2026-11-29.
 
 - [confirmed] Use IAM module IDs directly throughout the new voice system; do not add compatibility mappings for previous model values. Database cleanup will be handled separately. Scope: IAM voice-model transition. Source: user explicitly rejected backward compatibility as bloat and deferred database cleanup. Updated: 2026-11-29.

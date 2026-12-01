@@ -12,8 +12,10 @@ import {
 import { VOICE_MODULES, isVoiceModuleId } from "../iam/objects.ts";
 import { refreshGuildState } from "../modules/refreshGuildState.ts";
 import { getDefaultVoiceId } from "../config/defaults.ts";
+import { autocompleteVoiceModels } from "../modules/autocompleteVoiceModels.ts";
 
 const command: BotCommand = {
+  autocomplete: autocompleteVoiceModels,
   data: new SlashCommandBuilder()
     .setName("personal-set-my-voice")
     .setDescription("Sets your personal TTS voice ID for this guild.")
@@ -22,14 +24,7 @@ const command: BotCommand = {
         .setName("model-type")
         .setDescription("The model type for the TTS voice.")
         .setRequired(true)
-        .addChoices(
-          ...Object.entries(VOICE_MODULES)
-            .filter(([, module]) => module.integrated)
-            .map(([value, module]) => ({
-              name: module.name,
-              value,
-            })),
-        ),
+        .setAutocomplete(true),
     )
     .addStringOption((option) =>
       option

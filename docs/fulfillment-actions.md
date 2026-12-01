@@ -43,6 +43,37 @@ provide the required operations to `service_role` only.
 
 ## Monthly plans and one-month rollover
 
+### Manually granting a subscription
+
+The bot owner can run `/grant-subscription guild_id:<server> plan:<Starter|Basic|Plus>`
+in the support server. The target must be an installed guild. Manual grants and
+the SKU configuration script share the package definitions in
+`supabase/subscriptionPlans.ts`; a gift does not require a Discord SKU or purchase.
+Existing purchase rules retain their saved settings if those have been customized.
+
+The command grants one UTC calendar month starting immediately, with the plan's
+policy and token allowance. It records who granted it and uses the interaction ID
+to prevent a repeated delivery from granting tokens twice. It does not charge a
+customer, create Discord purchase records, or automatically renew.
+
+Manual plans use the existing token ledger, usage reservations, settlement, and
+expiry handling. Purchase-driven policy refreshes include the manual source, so
+they do not reset the guild to Free while the gift is active. At expiry, paid
+access and remaining tokens follow the existing plan rules, and the paused free
+balance is restored when no paid source remains. Rollover never extends paid
+access beyond the manual plan's end date.
+
+A second active manual grant for the same application and guild is rejected.
+An existing real subscription may overlap: token allowances add together, while
+IAM selects the strongest active policy, matching overlapping purchases.
+
+Apply `20261201020000_manual_plan_grants.sql` before deploying this command.
+The private manual-grant table is not available to public clients; its write RPC
+is service-role-only. Discord registration scope is supplemented by an explicit
+owner and support-server check in the command.
+
+### Purchased subscriptions
+
 Configure a monthly guild subscription with `mode: "while_active"`,
 `grant_action: "grant_plan"`, and `remove_action: "remove_plan"`. For Plus:
 

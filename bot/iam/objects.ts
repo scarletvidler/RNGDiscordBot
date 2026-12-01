@@ -14,7 +14,7 @@ export const VOICE_MODULES = {
     name: "ElevenLabs v4",
     provider: "elevenlabs",
     modelId: "eleven_v4",
-    integrated: false,
+    integrated: true,
     status: "current",
     attributes: {
       emotionTags: "brackets",
@@ -64,7 +64,7 @@ export const VOICE_MODULES = {
     name: "Fish Audio Drama 3",
     provider: "fish",
     modelId: "drama-3",
-    integrated: false,
+    integrated: true,
     status: "current",
     attributes: {
       emotionTags: "brackets",

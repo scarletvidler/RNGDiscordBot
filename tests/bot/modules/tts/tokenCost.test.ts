@@ -31,6 +31,9 @@ test("Fish usage counts UTF-8 bytes and rounds the final conversion up", () => {
   assert.equal(estimateTokens("é".repeat(92), fishRate), 16);
   assert.equal(estimateTokens("😀".repeat(46), fishRate), 16);
   assert.equal(getActualTokens("é".repeat(91), new Headers(), fishRate), 15);
+  const dramaRate = { ...fishRate, model: "drama-3", tokens_numerator: 50 };
+  assert.equal(estimateTokens("é".repeat(91), dramaRate), 50);
+  assert.equal(getActualTokens("é".repeat(92), new Headers(), dramaRate), 51);
 });
 
 test("ElevenLabs uses billed cost rather than applying the Flash discount twice", () => {

@@ -26,6 +26,7 @@ test("monthly plans, rollover and guild top-ups preserve token accounting", asyn
     "20261122010000_unify_monetization_purchases.sql",
     "20261123000000_plan_allowances.sql",
     "20261129000000_guild_policies.sql",
+    "20261201020000_manual_plan_grants.sql",
   ]) {
     await db.exec(
       await readFile(
@@ -66,7 +67,13 @@ test("monthly plans, rollover and guild top-ups preserve token accounting", asyn
     rollover = 0,
     topup = false,
     existingGuild,
-  }: { rollover?: number; topup?: boolean; existingGuild?: string } = {}) {
+    policyName,
+  }: {
+    rollover?: number;
+    topup?: boolean;
+    existingGuild?: string;
+    policyName?: string;
+  } = {}) {
     const guild = existingGuild ?? String(++sequence);
     const sku = String(++sequence);
     const entitlement = String(++sequence);
@@ -99,6 +106,7 @@ test("monthly plans, rollover and guild top-ups preserve token accounting", asyn
               quantity: 15000,
               rollover_months: rollover,
               features: ["emotion_tags"],
+              ...(policyName ? { policy_name: policyName } : {}),
             },
         remove_action: topup ? "remove_tokens" : "remove_plan",
         remove_settings: {},
@@ -596,6 +604,239 @@ test("monthly plans, rollover and guild top-ups preserve token accounting", asyn
   );
 
   await t.test(
+    "manual subscriptions use purchase allowances without fabricating purchases",
+    async () => {
+      const settings = {
+        policy_name: "plusGuild",
+        quantity: 70000,
+        rollover_months: 1,
+        features: ["emotion_tags"],
+      };
+      const otherGuild = String(++sequence);
+      await sql("insert into public.guilds(id) values($1)", [otherGuild]);
+      const guild = String(++sequence);
+      await sql("insert into public.guilds(id) values($1)", [guild]);
+      const operation = String(++sequence);
+      const grant = () =>
+        rpc("monetization_grant_manual_plan", [
+          app,
+          guild,
+          "999",
+          operation,
+          settings,
+        ]);
+      const purchaseCount = (
+        await sql(
+          "select count(*)::integer n from monetization.discord_purchases",
+        )
+      )[0].n;
+      const manual = await grant();
+      assert.equal(manual.policy_name, "plusGuild");
+      assert.equal(manual.quantity, 70000);
+      assert.equal((await state(guild)).token_balance, 70000);
+      assert.equal((await state(guild)).has_active_subscription, true);
+      const policy = await rpc("monetization_get_guild_policy", [app, guild]);
+      assert.equal(policy.policy_name, "plusGuild");
+      assert.equal(Date.parse(policy.expires_at), Date.parse(manual.ends_at));
+      assert.equal(
+        (
+          await sql(
+            "select count(*)::integer n from monetization.discord_purchases",
+          )
+        )[0].n,
+        purchaseCount,
+      );
+      assert.equal(
+        (
+          await sql(
+            "select expires_at = ((period_end at time zone 'UTC') + interval '1 month') at time zone 'UTC' as rolls from monetization.guild_token_grants where manual_plan_grant_id=$1",
+            [manual.id],
+          )
+        )[0].rolls,
+        true,
+      );
+      await reserve(guild, "manual-spend", 1000);
+      await settle(guild, "manual-spend", 1000);
+      assert.equal((await grant()).id, manual.id);
+      assert.equal((await state(guild)).token_balance, 69000);
+      await assert.rejects(
+        rpc("monetization_grant_manual_plan", [
+          app,
+          guild,
+          "999",
+          operation,
+          { ...settings, quantity: 1 },
+        ]),
+        /cannot change recipient/,
+      );
+      await assert.rejects(
+        rpc("monetization_grant_manual_plan", [
+          app,
+          guild,
+          "999",
+          String(++sequence),
+          settings,
+        ]),
+        /active manual subscription/,
+      );
+      await assert.rejects(
+        rpc("monetization_grant_manual_plan", [
+          app,
+          otherGuild,
+          "999",
+          operation,
+          settings,
+        ]),
+        /cannot change recipient/,
+      );
+      await assert.rejects(
+        rpc("monetization_grant_manual_plan", [
+          app,
+          guild,
+          "998",
+          operation,
+          settings,
+        ]),
+        /cannot change recipient/,
+      );
+      const otherPolicy = await rpc("monetization_get_guild_policy", [
+        "101",
+        guild,
+      ]);
+      assert.equal(otherPolicy.policy_name, "freeGuild");
+
+      // A pending generation must not resurrect expired subscription credit.
+      await reserve(guild, "manual-in-flight", 100);
+      await sql(
+        "update monetization.manual_plan_grants set starts_at=now()-interval '2 months',ends_at=now()-interval '1 second' where id=$1",
+        [manual.id],
+      );
+      assert.equal(
+        (await rpc("monetization_get_guild_policy", [app, guild])).policy_name,
+        "freeGuild",
+      );
+      assert.equal((await state(guild)).has_active_subscription, false);
+      await release(guild, "manual-in-flight");
+      assert.equal((await state(guild)).token_balance, 5000);
+      assert.equal((await grant()).id, manual.id);
+      assert.equal((await state(guild)).token_balance, 5000);
+
+      const paid = await fixture({
+        existingGuild: guild,
+        policyName: "basicGuild",
+      });
+      await paid.grant();
+      const overlapping = await rpc("monetization_grant_manual_plan", [
+        app,
+        guild,
+        "999",
+        String(++sequence),
+        settings,
+      ]);
+      assert.equal((await state(guild)).token_balance, 85000);
+      assert.equal(
+        (await rpc("monetization_get_guild_policy", [app, guild])).policy_name,
+        "plusGuild",
+      );
+      await sql(
+        "update monetization.manual_plan_grants set starts_at=now()-interval '2 months',ends_at=now()-interval '1 second' where id=$1",
+        [overlapping.id],
+      );
+      assert.equal((await state(guild)).token_balance, 15000);
+      assert.equal((await state(guild)).has_active_subscription, true);
+      assert.equal(
+        (await rpc("monetization_get_guild_policy", [app, guild])).policy_name,
+        "basicGuild",
+      );
+    },
+  );
+
+  await t.test(
+    "manual grants validate plan settings and roll back failed allocations",
+    async () => {
+      const guild = String(++sequence);
+      await sql("insert into public.guilds(id) values($1)", [guild]);
+      const operation = String(++sequence);
+      const settings = {
+        policy_name: "starterGuild",
+        quantity: 15000,
+        rollover_months: 0,
+        features: ["emotion_tags"],
+      };
+      const grant = (plan: unknown = settings) =>
+        rpc("monetization_grant_manual_plan", [
+          app,
+          guild,
+          "999",
+          operation,
+          plan,
+        ]);
+      await assert.rejects(
+        grant({ ...settings, policy_name: "freeGuild" }),
+        /named IAM policy/,
+      );
+      await assert.rejects(
+        grant({ ...settings, quantity: -1 }),
+        /Invalid plan allowance/,
+      );
+      await assert.rejects(
+        grant({ ...settings, rollover_months: 2 }),
+        /Invalid plan allowance/,
+      );
+      await assert.rejects(
+        grant({ ...settings, features: ["BAD"] }),
+        /Invalid plan features/,
+      );
+      await sql("update public.guilds set is_banned=true where id=$1", [guild]);
+      await assert.rejects(grant(), /missing or banned/);
+      await sql("update public.guilds set is_banned=false where id=$1", [
+        guild,
+      ]);
+      await sql(
+        "create function public.fail_manual_allowance() returns trigger language plpgsql as $$ begin raise exception 'Forced manual failure'; end $$",
+      );
+      await sql(
+        "create trigger fail_manual_allowance before insert on monetization.guild_token_grants for each row execute function public.fail_manual_allowance()",
+      );
+      await assert.rejects(grant(), /Forced manual failure/);
+      await sql(
+        "drop trigger fail_manual_allowance on monetization.guild_token_grants",
+      );
+      await sql("drop function public.fail_manual_allowance()");
+      assert.equal(
+        (
+          await sql(
+            "select count(*)::integer n from monetization.manual_plan_grants where guild_id=$1",
+            [guild],
+          )
+        )[0].n,
+        0,
+      );
+      assert.equal((await state(guild)).token_balance, 5000);
+      const manual = await grant();
+      assert.equal((await state(guild)).token_balance, 15000);
+      assert.equal(
+        (
+          await sql(
+            "select expires_at=period_end as expires from monetization.guild_token_grants where manual_plan_grant_id=$1",
+            [manual.id],
+          )
+        )[0].expires,
+        true,
+      );
+      await sql(
+        "update monetization.manual_plan_grants set revoked_at=now() where id=$1",
+        [manual.id],
+      );
+      assert.equal((await state(guild)).token_balance, 5000);
+      assert.equal(
+        (await rpc("monetization_get_guild_policy", [app, guild])).policy_name,
+        "freeGuild",
+      );
+    },
+  );
+
+  await t.test(
     "private data and every new write RPC deny untrusted database roles",
     async () => {
       for (const role of ["anon", "authenticated"]) {
@@ -604,6 +845,9 @@ test("monthly plans, rollover and guild top-ups preserve token accounting", asyn
           "select * from monetization.guild_token_grants",
           "select * from monetization.topup_redemptions",
           "select * from monetization.token_usage",
+          "select * from monetization.manual_plan_grants",
+          "select public.monetization_grant_manual_plan('100','400','1','2','{}'::jsonb)",
+          "select monetization.add_plan_allowance('100',null,1,'400',now(),now()+interval '1 month',1000,0)",
           "select public.monetization_grant_plan('100','1')",
           "select public.monetization_redeem_topup('100','1','2','400')",
           "select public.monetization_get_guild_token_state('400')",

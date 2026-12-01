@@ -5,7 +5,48 @@ import personalVoice from "../../../bot/commands/personal-set-my-voice.ts";
 import ElevenLabs from "../../../bot/modules/ElevenLabs.ts";
 import FishAudio from "../../../bot/modules/FishAudio.ts";
 import { getSupabaseAdmin } from "../../../supabase/client.ts";
-import { freeGuild } from "../../../bot/iam/policies.ts";
+import { freeGuild, plusGuild } from "../../../bot/iam/policies.ts";
+import { autocompleteVoiceModels } from "../../../bot/modules/autocompleteVoiceModels.ts";
+
+test("voice dropdowns follow guild policy and exclude unintegrated models", async () => {
+  let choices: { name: string; value: string }[] = [];
+  const interaction = {
+    commandName: "config-default-voice",
+    options: { getFocused: () => "" },
+    respond: async (values: typeof choices) => {
+      choices = values;
+    },
+  };
+  const guild = { policy: freeGuild };
+  const suggest = () =>
+    autocompleteVoiceModels(
+      interaction as unknown as Parameters<typeof autocompleteVoiceModels>[0],
+      guild as Parameters<typeof autocompleteVoiceModels>[1],
+    );
+  await suggest();
+  assert.deepEqual(
+    choices.map((choice) => choice.value),
+    ["elevenlabs:eleven_flash_v2_5"],
+  );
+  interaction.commandName = "personal-set-my-voice";
+  await suggest();
+  assert.equal(choices.length, 0);
+  guild.policy = [
+    ...plusGuild,
+    { permission: "modules", moduleIds: ["fish:s3-pro"] },
+  ];
+  await suggest();
+  assert.deepEqual(choices.map((choice) => choice.value).sort(), [
+    "elevenlabs:eleven_flash_v2_5",
+    "elevenlabs:eleven_v3",
+    "elevenlabs:eleven_v4",
+    "fish:drama-3",
+    "fish:s2.1-pro",
+  ]);
+  guild.policy = [];
+  await suggest();
+  assert.equal(choices.length, 0);
+});
 
 test("voice commands deny unavailable benefits before provider calls or setting writes", async (t) => {
   const oldApp = process.env.CLIENT_ID;

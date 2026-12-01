@@ -1,5 +1,6 @@
 import { Client, Collection, Guild } from "discord.js";
 import type {
+  AutocompleteInteraction,
   ChatInputCommandInteraction,
   SlashCommandOptionsOnlyBuilder,
   VoiceBasedChannel,
@@ -13,6 +14,10 @@ export type channelWithPlayer = VoiceBasedChannel & {
   player?: VoicePlayer;
 };
 export interface BotCommand {
+  autocomplete?(
+    interaction: AutocompleteInteraction,
+    guild: DBGuildWithSettings,
+  ): Promise<void>;
   guildId?: string;
   data: SlashCommandOptionsOnlyBuilder;
   requirements?: {

@@ -3,6 +3,7 @@ import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { SKUFlags, SKUType } from "discord.js";
 import { getSupabaseAdmin } from "./client.ts";
+import { subscriptionPlans } from "./subscriptionPlans.ts";
 import {
   getSkuAction,
   upsertSkuAction,
@@ -126,10 +127,10 @@ export function buildPlanActions(
   }
 
   const actions: SkuActionInput[] = [];
-  for (const [skuId, quantity, rolloverMonths, policyName] of [
-    [options.starter, 15_000, 0, "starterGuild"],
-    [options.basic, 35_000, 0, "basicGuild"],
-    [options.plus, 70_000, 1, "plusGuild"],
+  for (const [skuId, policyName] of [
+    [options.starter, "starterGuild"],
+    [options.basic, "basicGuild"],
+    [options.plus, "plusGuild"],
   ] as const) {
     if (!skuId) continue;
     actions.push({
@@ -139,12 +140,8 @@ export function buildPlanActions(
       mode: "while_active",
       grant_action: "grant_plan",
       grant_settings: {
-        quantity,
+        ...subscriptionPlans[policyName],
         policy_name: policyName,
-        features: rolloverMonths
-          ? ["emotion_tags", "voice_selection", "higher_voice_modules"]
-          : [],
-        rollover_months: rolloverMonths,
       },
       remove_action: "remove_plan",
       remove_settings: {},

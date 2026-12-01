@@ -7,6 +7,23 @@ import { executeCommandSafely } from "./executeCommand.ts";
 const event: BotEvent<[Interaction, ExtendedClient]> = {
   type: "interactionCreate",
   execute: async (interaction, client) => {
+    if (interaction.isAutocomplete()) {
+      try {
+        const command = client.commands.get(interaction.commandName);
+        const guild = client.installedGuilds.find(
+          (g) => g.id === interaction.guildId,
+        );
+        if (!guild || guild.is_banned || !command?.autocomplete) {
+          await interaction.respond([]);
+          return;
+        }
+        await command.autocomplete(interaction, guild);
+      } catch (error) {
+        console.error("Error loading command choices:", error);
+      }
+      return;
+    }
+
     const guildInteraction = await getGuildChatInputInteraction(interaction);
     if (!guildInteraction) return;
 

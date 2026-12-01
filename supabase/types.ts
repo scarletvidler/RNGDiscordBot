@@ -482,6 +482,10 @@ export type Database = {
         Args: { app: string; entitlement: string }
         Returns: Json
       }
+      monetization_grant_manual_plan: {
+        Args: { app: string; guild: string; actor: string; operation: string; settings: Json }
+        Returns: Json
+      }
       monetization_remove_plan: {
         Args: { app: string; entitlement: string }
         Returns: Json
