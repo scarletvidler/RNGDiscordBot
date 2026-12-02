@@ -1,12 +1,26 @@
-import type { Message, MessageReplyOptions } from "discord.js";
+import type { MessageReplyOptions } from "discord.js";
+import type { TTSInput } from "../../types.ts";
 
 // Notifications must not turn into another TTS error (and another reply).
 export async function replyToTtsMessage(
-  message: Message<true>,
+  message: TTSInput,
   options: string | MessageReplyOptions,
 ): Promise<void> {
   try {
-    await message.reply(options);
+    if (message.commandInteraction) {
+      await message.commandInteraction.editReply(
+        typeof options === "string"
+          ? options
+          : {
+              content: options.content,
+              embeds: options.embeds,
+              components: options.components,
+              allowedMentions: { parse: [] },
+            },
+      );
+    } else {
+      await message.reply?.(options);
+    }
   } catch (error) {
     const code =
       typeof error === "object" && error !== null && "code" in error

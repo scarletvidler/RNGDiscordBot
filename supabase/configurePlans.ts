@@ -13,6 +13,7 @@ import {
 export interface ConfigurePlanOptions {
   applicationId: string;
   effectiveFrom: string;
+  lite?: string;
   starter?: string;
   basic?: string;
   plus?: string;
@@ -43,6 +44,7 @@ export function parsePlanOptions(args: string[]): ConfigurePlanOptions {
     options: {
       app: { type: "string" },
       "effective-from": { type: "string" },
+      lite: { type: "string" },
       starter: { type: "string" },
       basic: { type: "string" },
       plus: { type: "string" },
@@ -64,6 +66,7 @@ export function parsePlanOptions(args: string[]): ConfigurePlanOptions {
   const options: ConfigurePlanOptions = {
     applicationId: values.app,
     effectiveFrom: values["effective-from"],
+    lite: values.lite,
     starter: values.starter,
     basic: values.basic,
     plus: values.plus,
@@ -94,6 +97,7 @@ export function buildPlanActions(
   }
 
   const skuIds = [
+    options.lite,
     options.starter,
     options.basic,
     options.plus,
@@ -105,7 +109,7 @@ export function buildPlanActions(
   }
   if (!skuIds.length) {
     throw new Error(
-      "Provide at least one of --starter, --basic, --plus or --topup.",
+      "Provide at least one of --lite, --starter, --basic, --plus or --topup.",
     );
   }
   skuIds.forEach(validateId);
@@ -128,6 +132,7 @@ export function buildPlanActions(
 
   const actions: SkuActionInput[] = [];
   for (const [skuId, policyName] of [
+    [options.lite, "liteGuild"],
     [options.starter, "starterGuild"],
     [options.basic, "basicGuild"],
     [options.plus, "plusGuild"],

@@ -1,5 +1,18 @@
 import { getSupabaseAdmin } from "../client.ts";
 
+export async function grantLifetimeFeatures(guildId: string, actorId: string) {
+  const supabase = getSupabaseAdmin();
+  if (!supabase) throw new Error("Supabase client not initialized");
+  const { error } = await supabase
+    .rpc("monetization_grant_lifetime_features", {
+      app: process.env.CLIENT_ID!,
+      guild: guildId,
+      actor: actorId,
+    })
+    .abortSignal(AbortSignal.timeout(12_000));
+  if (error) throw new Error(error.message);
+}
+
 export async function getGuildPolicy(guildId: string) {
   const supabase = getSupabaseAdmin();
   if (!supabase) throw new Error("Supabase client not initialized");

@@ -4,6 +4,7 @@ import type {
   ChatInputCommandInteraction,
   SlashCommandOptionsOnlyBuilder,
   VoiceBasedChannel,
+  Message,
 } from "discord.js";
 import type { DBGuildWithSettings } from "../supabase/models/guilds.ts";
 import type VoiceInstance from "./modules/voice/VoiceInstance.ts";
@@ -12,6 +13,26 @@ import { DBVoiceRole, DBVoiceUser } from "../supabase/models/voice.ts";
 
 export type channelWithPlayer = VoiceBasedChannel & {
   player?: VoicePlayer;
+};
+
+export type TTSInput = Pick<
+  Message<true>,
+  | "id"
+  | "content"
+  | "author"
+  | "member"
+  | "guild"
+  | "guildId"
+  | "channel"
+  | "channelId"
+  | "client"
+> & {
+  mentions: Pick<Message["mentions"], "users">;
+  commandInteraction?: ChatInputCommandInteraction<"cached">;
+  pinned?: boolean;
+  attachments?: Message["attachments"];
+  embeds?: Message["embeds"];
+  reply?: Message<true>["reply"];
 };
 export interface BotCommand {
   autocomplete?(

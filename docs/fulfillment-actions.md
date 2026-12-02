@@ -45,7 +45,7 @@ provide the required operations to `service_role` only.
 
 ### Manually granting a subscription
 
-The bot owner can run `/grant-subscription guild_id:<server> plan:<Starter|Basic|Plus>`
+The bot owner can run `/grant-subscription guild_id:<server> plan:<Lite|Starter|Basic|Plus>`
 in the support server. The target must be an installed guild. Manual grants and
 the SKU configuration script share the package definitions in
 `supabase/subscriptionPlans.ts`; a gift does not require a Discord SKU or purchase.
@@ -72,6 +72,31 @@ The private manual-grant table is not available to public clients; its write RPC
 is service-role-only. Discord registration scope is supplemented by an explicit
 owner and support-server check in the command.
 
+### Lifetime features for existing supporters
+
+The bot owner can run `/grant-lifetime-features guild_id:<server>` in the support
+server to give an installed guild **Legacy Supporter** access. It uses the current
+Plus IAM feature policy, including future changes: all integrated Plus models,
+custom voices, emotion tags, no Lerche character cap, and no voting requirement.
+
+This is a permanent feature grant, not a subscription. It creates no tokens,
+monthly refills, or rollover entitlement, and does not set the active-subscription
+flag. Existing token balances, purchases, and subscription allowances keep their
+normal rules. Speech still requires a sufficient balance. A later subscription
+expiry or cancellation cannot remove the lifetime feature grant.
+
+The grant is stored separately in `monetization.lifetime_feature_grants`, scoped
+to the application and guild, with its original granting actor and timestamp.
+Repeating the command is safe and preserves that original record. There is no
+automatic legacy backfill; each guild must be granted explicitly. The command
+refreshes the installed guild's attached policy, so ordinary `can(guild, ...)`
+checks remain unchanged.
+
+Apply `20261202050000_lifetime_features.sql` before deploying/registering the
+command. Its write RPC is service-role-only; the command also requires the bot
+owner and the support server. The grant has no automatic expiry. No revocation
+command is included.
+
 ### Purchased subscriptions
 
 Configure a monthly guild subscription with `mode: "while_active"`,
@@ -80,16 +105,18 @@ Configure a monthly guild subscription with `mode: "while_active"`,
 ```json
 {
   "policy_name": "plusGuild",
-  "quantity": 70000,
+  "quantity": 100000,
   "features": ["emotion_tags", "voice_selection", "higher_voice_modules"],
   "rollover_months": 1
 }
 ```
 
+Lite uses `policy_name: "liteGuild"`, quantity 4,000, `features: ["higher_voice_modules"]`, and `rollover_months: 0`. Its IAM policy permits Flash and Fish S2.1 Pro with default voices, no emotions, and a 300-character limit.
+
 Use that object as `grant_settings` and `{}` as `remove_settings`. Starter and
 Basic use `policy_name: "starterGuild"` and `"basicGuild"` respectively,
-quantities of 15,000 and 35,000, an empty feature array, and
-`rollover_months: 0`. The combined plan handler applies tokens and feature access
+quantities of 20,000 and 50,000. Both include `higher_voice_modules`; Basic also includes `emotion_tags` and `voice_selection`. Starter uses
+`rollover_months: 0`; Basic uses `rollover_months: 1`. The combined plan handler applies tokens and feature access
 in one transaction; calling two separate completion handlers for one delivery
 would not provide that guarantee.
 
@@ -99,11 +126,21 @@ repeats an event or recovery retries it. Subscription updates and recovery can
 process a new period even though the original entitlement was already delivered.
 An entitlement without a known valid billing period cannot invent a monthly refill.
 
-Starter/Basic unused monthly tokens expire at that period's end. Plus unused
+The December package migration sets the new-server free allowance to 6,000 and
+updates configured named plans to the quantities above. Existing balances, usage,
+manual gifts, and delivered monthly allowances are preserved. A new billing period
+uses the enabled, effective SKU configuration for the same named policy; the
+original purchase snapshot and previous allowance records remain unchanged.
+
+The Basic rollover migration updates configured Basic products for future allowances;
+already-issued grants and their expiry dates remain unchanged. New manual Basic gifts
+also use one month of rollover through the shared subscription template.
+
+Lite/Starter unused monthly tokens expire at that period's end. Basic/Plus unused
 tokens expire one calendar month after their source period ends. Renewing does
 not keep moving old tokens' expiry: tokens can roll over only once. Usage spends
 the earliest-expiring tokens first. For example, tokens granted for January
-1-February 1 can remain usable until March 1 on Plus; they cannot roll into March.
+1-February 1 can remain usable until March 1 on Basic or Plus; they cannot roll into March.
 
 Runtime balance reads and spending enforce expiry as well as the daily recovery
 pass. A stopped bot or delayed timer cannot make expired credit spendable.
@@ -162,16 +199,20 @@ the new IAM packages. Configure new plan SKUs using the launch cutoff and named
 templates; changing a SKU does not rewrite an already saved delivery snapshot.
 
 `guild_policies` stores one policy name per application/guild. The service-only
-`monetization_get_guild_policy` RPC recomputes it from valid, delivered named
-plans. Database triggers also recompute after purchase changes. With overlapping
-plans the highest active package wins: Plus, Basic, then Starter. Removing one
+`monetization_get_guild_policy` RPC resolves lifetime feature grants to Plus;
+otherwise it recomputes from valid, delivered named plans. Database triggers also
+recompute after purchase changes. With overlapping
+plans the highest active package wins: Plus, Basic, Starter, then Lite. Removing one
 purchase leaves other valid purchases intact; with none remaining, access returns
-to free. Cancellation retains access until the paid period ends.
+to free unless a lifetime feature grant exists. Cancellation retains subscription
+access until the paid period ends and does not remove lifetime features.
 
-The grants live in `bot/iam/policies.ts`. Free, Starter, and Basic use standard
-Flash speech; Plus also grants ElevenLabs v3, Fish Pro, voice selection, and emotion
-tags. Module integration and emotion capability are checked separately. All current
-packages have a 300-character guild limit, checked before adding the speaker's name.
+The grants live in `bot/iam/policies.ts`. Free uses Flash; Lite adds Fish S2.1 Pro;
+Starter adds ElevenLabs v3. Basic adds emotion tags and custom voice selection
+for server defaults and personal voices, plus one-month rollover. Plus adds
+ElevenLabs v4 and Fish Drama 3 and also includes one-month rollover. Free and Lite have a 300-character limit; Starter and
+above have no Lerche character cap. Module capability and token balances remain
+checked independently.
 
 Voice settings and command choices use IAM catalog keys such as
 `elevenlabs:eleven_v3` and `fish:s2.1-pro` directly. Old stored model values are

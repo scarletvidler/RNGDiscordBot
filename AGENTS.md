@@ -63,6 +63,8 @@ Help develop and maintain Lerche, the Discord text-to-speech bot in this reposit
 
 ## Write user-facing how-to guides
 
+- Whenever Lerche's package policies change, notify the Lerche Webapp project so its website can be updated. Include the exact changes to allowances, models, features, character limits, voting requirements, and prices where relevant. State whether the changes are local, staged, or live. Use the existing LercheWebService chat and report the handoff; do not claim the website is updated until verified.
+
 - Every file in `docs/how-to/` must use a numbered filename, such as `09-why-are-we-banned.md`. Keep the numbering consistent with the existing guides.
 - All how-to titles and content must be written for Lerche's end users. Explain behavior, commands, settings, and useful next steps in plain language.
 - Never put maintainer-only instructions in `docs/how-to/`, including database changes, migrations, deployment steps, implementation details, or internal debugging procedures. Keep those in appropriate documentation elsewhere under `docs/` or alongside the relevant code.

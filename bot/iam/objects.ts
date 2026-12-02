@@ -112,12 +112,14 @@ export const modules = "modules";
 export const voiceSelection = "voiceSelection";
 export const emotionTags = "emotionTags";
 export const maxCharacters = "maxCharacters";
+export const voteIntervalHours = "voteIntervalHours";
 
 export type IAM_Permission = "modules" | "voiceSelection" | "emotionTags";
 
 export type IAM_Guild_Policy = readonly (
   | { permission: IAM_Permission; moduleIds: readonly IAM_Voice_Module_Id[] }
-  | { permission: "maxCharacters"; value: number }
+  | { permission: "maxCharacters"; value: number | null }
+  | { permission: "voteIntervalHours"; value: number | null }
 )[];
 
 export interface IAM_Guild {

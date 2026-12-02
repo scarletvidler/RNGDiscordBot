@@ -1,4 +1,4 @@
-import type { Message } from "discord.js";
+import type { TTSInput } from "../../types.ts";
 import type { DBGuildWithSettings } from "../../../supabase/models/guilds.ts";
 import {
   canUseTtsAfterVoteCheck,
@@ -7,10 +7,10 @@ import {
 import { replyToTtsMessage } from "./replyToTtsMessage.ts";
 
 export async function ensureVotingAccess(
-  message: Message<true>,
+  message: TTSInput,
   guild: DBGuildWithSettings,
 ): Promise<boolean> {
-  if (process.env.DEV_MODE !== "false") return true;
+  if (process.env.DEV_MODE === "true") return true;
 
   try {
     if (await canUseTtsAfterVoteCheck(message, guild)) return true;
@@ -25,7 +25,7 @@ export async function ensureVotingAccess(
 
   await replyToTtsMessage(
     message,
-    voteRequiredMessage(message.client.user!.id),
+    voteRequiredMessage(message.client.user!.id, guild),
   );
   return false;
 }

@@ -62,13 +62,14 @@ and previews disabled rules by default. `--apply` saves them, `--enable` enables
 delivery, and `--replace` is required to change an existing rule. Select the
 environment file explicitly; see the [setup examples](../supabase/README.md#configure-plan-skus).
 
-The templates configure monthly quantities of 15,000, 35,000, and 70,000. Plus
-adds `emotion_tags`, `voice_selection`, and `higher_voice_modules`, with
-`rollover_months: 1`; Starter and Basic use `rollover_months: 0`.
+The templates configure monthly quantities of 4,000 (Lite), 20,000 (Starter), 50,000 (Basic), and 100,000 (Plus). Plus
+includes `emotion_tags`, `voice_selection`, and `higher_voice_modules`, with
+`rollover_months: 1`. Basic also uses `rollover_months: 1`; Lite and Starter use `rollover_months: 0`.
+Lite and Starter include `higher_voice_modules`; Basic includes `higher_voice_modules`, `emotion_tags`, and `voice_selection`.
 Top-ups use a caller-selected quantity and `redeem_to_guild: true`.
 Names and prices in the Discord store are not used to identify a configuration.
 
-Each plan template sets `grant_settings.policy_name` to `starterGuild`,
+Each plan template sets `grant_settings.policy_name` to `liteGuild`, `starterGuild`,
 `basicGuild`, or `plusGuild`. This name selects grants in `bot/iam/policies.ts`.
 Existing guilds start free: old delivery snapshots without a policy name and old
 feature grants do not unlock the new packages. Use an explicit new-system launch

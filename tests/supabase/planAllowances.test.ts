@@ -837,6 +837,345 @@ test("monthly plans, rollover and guild top-ups preserve token accounting", asyn
   );
 
   await t.test(
+    "package changes preserve balances and purchase history until the next allowance",
+    async () => {
+      const freeGuild = String(++sequence);
+      await sql("insert into public.guilds(id,token_limit) values($1,1000)", [
+        freeGuild,
+      ]);
+      await reserve(freeGuild, "old-free-usage", 100);
+      await settle(freeGuild, "old-free-usage", 100);
+      const starter = await fixture({ policyName: "starterGuild" });
+      const plus = await fixture({ policyName: "plusGuild", rollover: 1 });
+      const paid = await fixture({ policyName: "basicGuild" });
+      await paid.grant();
+      await reserve(paid.guild, "old-paid-usage", 1000);
+      await settle(paid.guild, "old-paid-usage", 1000);
+      const before = await state(paid.guild);
+      await sql("select 1");
+      await db.exec(
+        await readFile(
+          new URL(
+            "../../supabase/migrations/20261201030000_package_allowances.sql",
+            import.meta.url,
+          ),
+          "utf8",
+        ),
+      );
+      assert.equal((await state(freeGuild)).token_balance, 900);
+      assert.deepEqual(await state(paid.guild), before);
+      const configured = await sql(
+        "select grant_settings from monetization.sku_features where sku_id=$1",
+        [paid.sku],
+      );
+      assert.equal(configured[0].grant_settings.quantity, 50000);
+      assert.deepEqual(configured[0].grant_settings.features, [
+        "higher_voice_modules",
+        "emotion_tags",
+      ]);
+      for (const [sku, quantity, features] of [
+        [starter.sku, 20000, ["higher_voice_modules"]],
+        [
+          plus.sku,
+          100000,
+          ["emotion_tags", "voice_selection", "higher_voice_modules"],
+        ],
+      ]) {
+        const settings = (
+          await sql(
+            "select grant_settings from monetization.sku_features where sku_id=$1",
+            [sku],
+          )
+        )[0].grant_settings;
+        assert.equal(settings.quantity, quantity);
+        assert.deepEqual(settings.features, features);
+      }
+      const basicVoicesMigration = await readFile(
+        new URL(
+          "../../supabase/migrations/20261202020000_basic_voice_selection.sql",
+          import.meta.url,
+        ),
+        "utf8",
+      );
+      await db.exec(basicVoicesMigration);
+      await db.exec(basicVoicesMigration);
+      await db.exec(
+        await readFile(
+          new URL(
+            "../../supabase/migrations/20261202040000_basic_rollover.sql",
+            import.meta.url,
+          ),
+          "utf8",
+        ),
+      );
+      assert.deepEqual(await state(paid.guild), before);
+      const basicSettings = (
+        await sql(
+          "select grant_settings from monetization.sku_features where sku_id=$1",
+          [paid.sku],
+        )
+      )[0].grant_settings;
+      assert.deepEqual(basicSettings.features, [
+        "higher_voice_modules",
+        "emotion_tags",
+        "voice_selection",
+      ]);
+      assert.equal(basicSettings.quantity, 50000);
+      assert.equal(basicSettings.rollover_months, 1);
+      await paid.grant();
+      assert.equal((await state(paid.guild)).token_balance, 14000);
+      await sql(
+        "update monetization.guild_token_grants set period_end=now()-interval '1 second',expires_at=now()-interval '1 second' where entitlement_id=$1",
+        [paid.entitlement],
+      );
+      await sql(
+        "update monetization.discord_purchases set current_period_start=now(),current_period_end=now()+interval '1 month' where id=$1",
+        [paid.subscription],
+      );
+      await paid.grant();
+      assert.equal((await state(paid.guild)).token_balance, 50000);
+      await paid.grant();
+      assert.equal((await state(paid.guild)).token_balance, 50000);
+      const delivery = await rpc("monetization_get_purchase_fulfillment", [
+        app,
+        paid.entitlement,
+      ]);
+      assert.equal(delivery.action_snapshot.grant_settings.quantity, 15000);
+      assert.equal(delivery.grant_result.quantity, 50000);
+      const renewedAllowance = (
+        await sql(
+          "select expires_at = ((period_end at time zone 'UTC') + interval '1 month') at time zone 'UTC' as rolls_over from monetization.guild_token_grants where entitlement_id=$1 order by period_start desc limit 1",
+          [paid.entitlement],
+        )
+      )[0];
+      assert.equal(renewedAllowance.rolls_over, true);
+      assert.deepEqual(
+        (
+          await sql(
+            "select quantity from monetization.guild_token_grants where entitlement_id=$1 order by period_start",
+            [paid.entitlement],
+          )
+        ).map((row) => row.quantity),
+        [15000, 50000],
+      );
+
+      const fresh = String(++sequence);
+      await sql("insert into public.guilds(id) values($1)", [fresh]);
+      assert.equal((await state(fresh)).token_balance, 6000);
+      await reserve(fresh, "new-free-in-flight", 500);
+      const gift = await rpc("monetization_grant_manual_plan", [
+        app,
+        fresh,
+        "999",
+        String(++sequence),
+        {
+          policy_name: "starterGuild",
+          quantity: 20000,
+          rollover_months: 0,
+          features: ["higher_voice_modules"],
+        },
+      ]);
+      await release(fresh, "new-free-in-flight");
+      assert.equal((await state(fresh)).token_balance, 20000);
+      await sql(
+        "update monetization.manual_plan_grants set revoked_at=now() where id=$1",
+        [gift.id],
+      );
+      assert.equal((await state(fresh)).token_balance, 6000);
+    },
+  );
+
+  await t.test(
+    "Lite pauses the larger free pool and ranks below Starter",
+    async () => {
+      await sql("select 1");
+      await db.exec(
+        await readFile(
+          new URL(
+            "../../supabase/migrations/20261202000000_guild_voting.sql",
+            import.meta.url,
+          ),
+          "utf8",
+        ),
+      );
+      assert.equal(
+        (
+          await sql(
+            "select count(*)::integer n from public.guilds where last_tts_vote_at is not null",
+          )
+        )[0].n,
+        0,
+      );
+      await db.exec(
+        await readFile(
+          new URL(
+            "../../supabase/migrations/20261202010000_lite_plan.sql",
+            import.meta.url,
+          ),
+          "utf8",
+        ),
+      );
+      const guild = String(++sequence);
+      await sql("insert into public.guilds(id) values($1)", [guild]);
+      assert.equal((await state(guild)).token_balance, 6000);
+      const gift = await rpc("monetization_grant_manual_plan", [
+        app,
+        guild,
+        "999",
+        String(++sequence),
+        {
+          policy_name: "liteGuild",
+          quantity: 4000,
+          rollover_months: 0,
+          features: ["higher_voice_modules"],
+        },
+      ]);
+      assert.equal((await state(guild)).token_balance, 4000);
+      assert.equal(
+        (await rpc("monetization_get_guild_policy", [app, guild])).policy_name,
+        "liteGuild",
+      );
+      const starter = await fixture({
+        existingGuild: guild,
+        policyName: "starterGuild",
+      });
+      await starter.grant();
+      assert.equal(
+        (await rpc("monetization_get_guild_policy", [app, guild])).policy_name,
+        "starterGuild",
+      );
+      await starter.remove();
+      assert.equal((await state(guild)).token_balance, 4000);
+      assert.equal(
+        (await rpc("monetization_get_guild_policy", [app, guild])).policy_name,
+        "liteGuild",
+      );
+      await sql(
+        "update monetization.manual_plan_grants set starts_at=now()-interval '2 months',ends_at=now()-interval '1 second' where id=$1",
+        [gift.id],
+      );
+      assert.equal((await state(guild)).token_balance, 6000);
+      assert.equal(
+        (await rpc("monetization_get_guild_policy", [app, guild])).policy_name,
+        "freeGuild",
+      );
+      const configuredLite = await fixture({ policyName: "liteGuild" });
+      await configuredLite.grant();
+      assert.equal(
+        (
+          await rpc("monetization_get_guild_policy", [
+            app,
+            configuredLite.guild,
+          ])
+        ).policy_name,
+        "liteGuild",
+      );
+    },
+  );
+
+  await t.test(
+    "lifetime features survive subscription expiry without granting tokens or crossing guilds",
+    async () => {
+      await sql("select 1");
+      await db.exec(
+        await readFile(
+          new URL(
+            "../../supabase/migrations/20261202050000_lifetime_features.sql",
+            import.meta.url,
+          ),
+          "utf8",
+        ),
+      );
+      const guild = String(++sequence);
+      const otherGuild = String(++sequence);
+      await sql("insert into public.guilds(id) values($1),($2)", [
+        guild,
+        otherGuild,
+      ]);
+      const before = await state(guild);
+      const gift = await rpc("monetization_grant_lifetime_features", [
+        app,
+        guild,
+        "999",
+      ]);
+      assert.deepEqual(
+        await rpc("monetization_grant_lifetime_features", [app, guild, "998"]),
+        gift,
+        "repeating the grant retains the original actor and date",
+      );
+      assert.deepEqual(await state(guild), before);
+      assert.equal(before.has_active_subscription, false);
+      assert.equal(
+        (
+          await sql(
+            "select count(*)::integer n from monetization.guild_token_grants where guild_id=$1",
+            [guild],
+          )
+        )[0].n,
+        0,
+      );
+      const policy = await rpc("monetization_get_guild_policy", [app, guild]);
+      assert.equal(policy.policy_name, "plusGuild");
+      assert.equal(policy.expires_at, null);
+      assert.equal(
+        (await rpc("monetization_get_guild_policy", [app, otherGuild]))
+          .policy_name,
+        "freeGuild",
+      );
+      assert.equal(
+        (await rpc("monetization_get_guild_policy", ["101", guild]))
+          .policy_name,
+        "freeGuild",
+      );
+
+      const paid = await fixture({
+        existingGuild: guild,
+        policyName: "starterGuild",
+      });
+      await paid.grant();
+      assert.equal((await state(guild)).has_active_subscription, true);
+      assert.equal(
+        (await rpc("monetization_get_guild_policy", [app, guild])).policy_name,
+        "plusGuild",
+      );
+      await sql(
+        "update monetization.discord_purchases set current_period_start=now()-interval '2 months',current_period_end=now()-interval '1 second' where id=$1",
+        [paid.subscription],
+      );
+      await sql(
+        "update monetization.discord_entitlements set ends_at=now()-interval '1 second' where id=$1",
+        [paid.entitlement],
+      );
+      await rpc("monetization_reconcile_fulfillment", [app, paid.entitlement]);
+      await paid.remove();
+      assert.equal((await state(guild)).has_active_subscription, false);
+      assert.equal((await state(guild)).token_balance, before.token_balance);
+      assert.equal(
+        (await rpc("monetization_get_guild_policy", [app, guild])).policy_name,
+        "plusGuild",
+      );
+
+      await sql("update public.guilds set is_banned=true where id=$1", [
+        otherGuild,
+      ]);
+      for (const target of [otherGuild, "999999999"]) {
+        await assert.rejects(
+          rpc("monetization_grant_lifetime_features", [app, target, "999"]),
+          /missing or banned/,
+        );
+      }
+      assert.equal(
+        (
+          await sql(
+            "select count(*)::integer n from monetization.lifetime_feature_grants",
+          )
+        )[0].n,
+        1,
+      );
+    },
+  );
+
+  await t.test(
     "private data and every new write RPC deny untrusted database roles",
     async () => {
       for (const role of ["anon", "authenticated"]) {
@@ -846,6 +1185,8 @@ test("monthly plans, rollover and guild top-ups preserve token accounting", asyn
           "select * from monetization.topup_redemptions",
           "select * from monetization.token_usage",
           "select * from monetization.manual_plan_grants",
+          "select * from monetization.lifetime_feature_grants",
+          "select public.monetization_grant_lifetime_features('100','400','1')",
           "select public.monetization_grant_manual_plan('100','400','1','2','{}'::jsonb)",
           "select monetization.add_plan_allowance('100',null,1,'400',now(),now()+interval '1 month',1000,0)",
           "select public.monetization_grant_plan('100','1')",

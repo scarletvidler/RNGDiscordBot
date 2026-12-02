@@ -1,4 +1,4 @@
-import type { Message } from "discord.js";
+import type { TTSInput } from "../../types.ts";
 import invariant from "tiny-invariant";
 import type { ExtendedClient } from "../../types.ts";
 import isValidTTS from "../../modules/tts/isValidTTS.ts";
@@ -14,7 +14,7 @@ import { replyToTtsMessage } from "./replyToTtsMessage.ts";
 import { ensureVotingAccess } from "./votingAccess.ts";
 
 export async function handleTtsMessage(
-  message: Message<true>,
+  message: TTSInput,
   client: ExtendedClient,
 ): Promise<void> {
   try {

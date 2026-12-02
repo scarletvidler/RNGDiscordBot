@@ -1,12 +1,10 @@
-import { Message } from "discord.js";
+import type { TTSInput } from "../../types.ts";
 import ClientInstance from "../ClientInstance.ts";
 import isRosie from "../../helpers/isRosie.ts";
 import { refreshGuildState } from "../refreshGuildState.ts";
 import { can, useTextLength } from "../../iam/permissions.ts";
 
-export default async function isValidTTS(
-  message: Message<true>,
-): Promise<boolean> {
+export default async function isValidTTS(message: TTSInput): Promise<boolean> {
   const guild = ClientInstance.installedGuilds.find(
     (g) => g.id === message.guildId,
   );
@@ -18,7 +16,7 @@ export default async function isValidTTS(
   if (!guild?.settings.tts.setup_completed_at) return false;
 
   if (roomPrefixEnabled) {
-    if (!/^\/t(?:\s+|$)/i.test(message.content.trim())) return false;
+    if (!message.commandInteraction) return false;
   } else if (
     ttsChannelId
       ? message.channel.id !== ttsChannelId
@@ -27,7 +25,13 @@ export default async function isValidTTS(
     return false;
   }
 
-  if (shouldIgnoreMessage(message.content)) return false;
+  if (shouldIgnoreMessage(message.content)) {
+    if (message.commandInteraction)
+      throw new Error(
+        "That text contains a mention or marker Lerche does not read.",
+      );
+    return false;
+  }
 
   const listenRoleId = guild.settings.tts.listen_role_id;
   const canUseTTS =
@@ -38,7 +42,7 @@ export default async function isValidTTS(
       message.member?.roles.cache.some(
         (role) => role.name === "Lerche Listens",
       )) ||
-    isRosie(message.member as any);
+    (message.member !== null && isRosie(message.member));
 
   if (!canUseTTS) {
     console.log(
@@ -47,7 +51,7 @@ export default async function isValidTTS(
     throw new Error("You do not have the role required to use TTS.");
   }
 
-  const ttsContent = getTTSContent(message.content, roomPrefixEnabled);
+  const ttsContent = message.content.trim();
 
   if (ttsContent.length === 0) {
     if (hasAnyImage(message)) {
@@ -75,25 +79,22 @@ export default async function isValidTTS(
   return true;
 }
 
-function getTTSContent(content: string, roomPrefixEnabled: boolean): string {
-  const trimmed = content.trim();
-  if (!roomPrefixEnabled) return trimmed;
-  return trimmed.replace(/^\/t(?:\s+|$)/i, "").trim();
-}
-
-function messageHasImages(message: Message<true>): boolean {
-  return message.attachments.some((attachment) =>
-    attachment.contentType?.includes("image"),
+function messageHasImages(message: TTSInput): boolean {
+  return (
+    message.attachments?.some((attachment) =>
+      attachment.contentType?.includes("image"),
+    ) ?? false
   );
 }
 
-function hasEmbeddedImage(message: Message<true>): boolean {
-  return message.embeds.some((embed) =>
-    Boolean(embed.image || embed.thumbnail),
+function hasEmbeddedImage(message: TTSInput): boolean {
+  return (
+    message.embeds?.some((embed) => Boolean(embed.image || embed.thumbnail)) ??
+    false
   );
 }
 
-function hasAnyImage(message: Message<true>): boolean {
+function hasAnyImage(message: TTSInput): boolean {
   return messageHasImages(message) || hasEmbeddedImage(message);
 }
 

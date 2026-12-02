@@ -1,4 +1,4 @@
-import type { Message } from "discord.js";
+import type { TTSInput } from "../../types.ts";
 import { Readable } from "node:stream";
 import ElevenLabs from "../ElevenLabs.ts";
 import FishAudio from "../FishAudio.ts";
@@ -54,7 +54,7 @@ function wasRequestRejected(error: unknown): boolean {
 }
 
 export async function prepareSpeech(
-  message: Message<boolean>,
+  message: TTSInput,
   voice: DBVoiceUser | DBVoiceRole | null,
   settings: DBGuildTtsSettings,
   guild: IAM_Guild,

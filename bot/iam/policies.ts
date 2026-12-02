@@ -3,6 +3,7 @@ import {
   voiceSelection,
   emotionTags,
   maxCharacters,
+  voteIntervalHours,
   type IAM_Guild_Policy,
 } from "./objects.ts";
 import { allow, limit } from "./permissions.ts";
@@ -10,10 +11,37 @@ import { allow, limit } from "./permissions.ts";
 export const freeGuild: IAM_Guild_Policy = [
   allow(modules, "elevenlabs:eleven_flash_v2_5"),
   limit(maxCharacters, 300),
+  limit(voteIntervalHours, 24),
 ];
 
-export const starterGuild: IAM_Guild_Policy = [...freeGuild];
-export const basicGuild: IAM_Guild_Policy = [...freeGuild];
+export const liteGuild: IAM_Guild_Policy = [
+  allow(modules, "elevenlabs:eleven_flash_v2_5", "fish:s2.1-pro"),
+  limit(maxCharacters, 300),
+  limit(voteIntervalHours, 72),
+];
+
+export const starterGuild: IAM_Guild_Policy = [
+  allow(
+    modules,
+    "elevenlabs:eleven_flash_v2_5",
+    "fish:s2.1-pro",
+    "elevenlabs:eleven_v3",
+  ),
+  limit(maxCharacters, null),
+  limit(voteIntervalHours, 72),
+];
+export const basicGuild: IAM_Guild_Policy = [
+  allow(
+    modules,
+    "elevenlabs:eleven_flash_v2_5",
+    "fish:s2.1-pro",
+    "elevenlabs:eleven_v3",
+  ),
+  allow(emotionTags),
+  allow(voiceSelection),
+  limit(maxCharacters, null),
+  limit(voteIntervalHours, null),
+];
 
 export const plusGuild: IAM_Guild_Policy = [
   allow(
@@ -26,7 +54,14 @@ export const plusGuild: IAM_Guild_Policy = [
   ),
   allow(voiceSelection),
   allow(emotionTags),
-  limit(maxCharacters, 300),
+  limit(maxCharacters, null),
+  limit(voteIntervalHours, null),
 ];
 
-export const policies = { freeGuild, starterGuild, basicGuild, plusGuild };
+export const policies = {
+  freeGuild,
+  liteGuild,
+  starterGuild,
+  basicGuild,
+  plusGuild,
+};

@@ -11,7 +11,7 @@ Lerche turns text messages into spoken audio in Discord voice channels.
 Key behaviour:
 
 - Reads messages from a dedicated TTS text channel by default.
-- Can switch into room-prefix mode, where users type `/t` in normal chat and Lerche only reads messages for their current voice room.
+- Can switch into room-prefix mode, where users use the `/t text:...` slash command and Lerche only reads messages for their current voice room.
 - Uses different voices depending on configured server settings and role-based behaviour.
 - Queues audio cleanly so overlapping messages do not turn into noise.
 - Stops listening after inactivity and disconnects automatically.
@@ -56,22 +56,23 @@ Lerche also includes commands for help, version reporting, token balance checks,
 
 ## Commands
 
-| Command                     | Description                                                         |
-| --------------------------- | ------------------------------------------------------------------- |
-| `/help`                     | Explains how to use Lerche and its commands.                        |
-| `/version`                  | Shows the current bot version.                                      |
-| `/info-token-count`         | Shows an admin the guild's remaining TTS token balance.             |
-| `/tts-install`              | Guides an admin through the server's complete TTS setup.            |
-| `/config-channel-name`      | Changes the text channel Lerche watches for TTS.                    |
-| `/config-afk-timeout`       | Changes how long Lerche waits before leaving an idle voice channel. |
-| `/config-default-voice`     | Sets the guild's default model and voice.                           |
-| `/personal-set-my-voice`    | Sets the user's personal model and voice for the guild.             |
-| `/toggle-tts-mode`          | Toggles `/t` room-prefix mode for the guild.                        |
-| `/toggle-tts-confirmations` | Toggles channel confirmation replies from Lerche.                   |
-| `/toggle-tts-jingle`        | Toggles the jingle before the first TTS message.                    |
-| `/toggle-say-users-name`    | Toggles speaking the user's name before their message.              |
-| `/command-force-stop`       | Stops playback, clears the queue, and disconnects Lerche.           |
-| `/command-swap-channel`     | Moves active TTS playback to the admin's voice channel.             |
+| Command                     | Description                                                              |
+| --------------------------- | ------------------------------------------------------------------------ |
+| `/help`                     | Explains how to use Lerche and its commands.                             |
+| `/version`                  | Shows the current bot version.                                           |
+| `/info-token-count`         | Shows an admin the guild's remaining TTS token balance.                  |
+| `/tts-install`              | Guides an admin through the server's complete TTS setup.                 |
+| `/config-channel-name`      | Changes the text channel Lerche watches for TTS.                         |
+| `/config-afk-timeout`       | Changes how long Lerche waits before leaving an idle voice channel.      |
+| `/config-default-voice`     | Sets the guild's default model and voice.                                |
+| `/personal-set-my-voice`    | Sets the user's personal model and voice for the guild.                  |
+| `/t`                        | Reads the `text` option in your voice channel when room mode is enabled. |
+| `/toggle-tts-mode`          | Toggles `/t` room-prefix mode for the guild.                             |
+| `/toggle-tts-confirmations` | Toggles channel confirmation replies from Lerche.                        |
+| `/toggle-tts-jingle`        | Toggles the jingle before the first TTS message.                         |
+| `/toggle-say-users-name`    | Toggles speaking the user's name before their message.                   |
+| `/command-force-stop`       | Stops playback, clears the queue, and disconnects Lerche.                |
+| `/command-swap-channel`     | Moves active TTS playback to the admin's voice channel.                  |
 
 ## Current Limits
 
@@ -138,6 +139,12 @@ SUPABASE_SECRET_KEY=your_supabase_secret_key
 current Top.gg API token for Lerche so the bot can report its live server and
 shard counts when it starts, when it joins or leaves a server, and once per
 hour as a reconciliation update.
+
+One member’s verified vote unlocks the whole server for 24 hours on Free, or
+72 hours on Lite and Starter. Basic and Plus do not require voting. The voter
+should send a TTS message after voting so Lerche can verify and save it. Only `DEV_MODE=true`
+skips voting for local development; an unset value does not disable the check.
+Production also needs `TOPGG_TOKEN` to verify votes.
 
 ## Project Shape
 

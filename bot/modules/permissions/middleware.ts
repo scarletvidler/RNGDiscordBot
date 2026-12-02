@@ -68,7 +68,7 @@ export async function canLerchePerformAction(
 }
 
 export default async function canSendMessage(
-  message: Message<true>,
+  message: Pick<Message<true>, "guild" | "channel">,
 ): Promise<{ allowed: boolean; missingPermissions: string[] }> {
   if (!message.guild) return { allowed: false, missingPermissions: [] };
 

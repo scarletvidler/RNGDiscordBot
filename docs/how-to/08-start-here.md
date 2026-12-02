@@ -6,7 +6,13 @@ To get started, an administrator should run:
 
 `/tts-install`
 
-The installer chooses who may use TTS, dedicated-channel or `/t` room mode, the text channel when needed, and the default model and voice. Lerche can create the dedicated channel or use one that already exists.
+Setup begins with a confirmation that only people aged 18 or over will use Lerche. An administrator must explicitly confirm this; it is their confirmation, not an age check performed by Discord.
+
+You can also choose to let Lerche create a `lerche-updates` channel for updates. This is optional and requires Manage Channels permission if a channel needs to be created.
+
+The installer chooses who may use TTS, dedicated-channel or `/t` room mode, the channel when needed, and the default model and voice. It only offers models included in your server's plan. Plans with custom voices can keep the default or enter a voice ID; other plans use the default automatically.
+
+Review the final summary before confirming. Settings and any new channels are saved only after that confirmation. Re-running setup can reuse an existing `lerche-updates` channel.
 
 Lerche also needs permission to view channels, send messages, read message history, connect to voice channels, and speak in voice channels.
 

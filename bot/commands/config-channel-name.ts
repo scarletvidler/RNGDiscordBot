@@ -1,8 +1,4 @@
-import {
-  ChannelType,
-  SlashCommandBuilder,
-  type TextChannel,
-} from "discord.js";
+import { ChannelType, SlashCommandBuilder } from "discord.js";
 import { BotCommand } from "../types.ts";
 import {
   DBUpsertGuildTTSSettings,
@@ -16,12 +12,14 @@ import {
 const command: BotCommand = {
   data: new SlashCommandBuilder()
     .setName("config-channel-name")
-    .setDescription("Sets the text channel Lerche uses for TTS.")
+    .setDescription("Sets the text or voice channel Lerche reads for TTS.")
     .addChannelOption((option) =>
       option
         .setName("channel")
-        .setDescription("The text channel to use for TTS.")
-        .addChannelTypes(ChannelType.GuildText)
+        .setDescription(
+          "The text or voice channel whose chat Lerche should read.",
+        )
+        .addChannelTypes(ChannelType.GuildText, ChannelType.GuildVoice)
         .setRequired(true),
     ),
   requirements: {
@@ -29,10 +27,10 @@ const command: BotCommand = {
   },
   async execute(interaction, _client, extendedGuild) {
     await interaction.deferReply();
-    const channel = interaction.options.getChannel(
-      "channel",
-      true,
-    ) as TextChannel;
+    const channel = interaction.options.getChannel("channel", true, [
+      ChannelType.GuildText,
+      ChannelType.GuildVoice,
+    ]);
     const result = await canLerchePerformAction(
       interaction.guild!,
       [
@@ -40,7 +38,7 @@ const command: BotCommand = {
         PermissionName.SendMessages,
         PermissionName.ReadMessageHistory,
       ],
-      channel,
+      channel.id,
     );
     if (!result.allowed) {
       await interaction.editReply(

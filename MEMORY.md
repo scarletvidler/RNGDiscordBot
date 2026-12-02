@@ -10,9 +10,10 @@ Preferences belong in [PREFERENCES.md](PREFERENCES.md). Detailed discussions bel
 | ---------------------------- | ------------ | ---------------------------------------------------------------------- | ----------- | ----------------------------------------------------------------------------------------- | ---------- |
 | agent-guidance-setup         | development  | [Agent guidance setup](memory/development/agent-guidance-setup.md)     | done        | Use keeper for meaningful future discussions; native role loading remains unverified      | 2026-11-07 |
 | discord-monetization-records | monetization | [Discord monetization records](memory/monetization/discord-records.md) | in-progress | Production migrations verified; bot rollout and live recording/recovery validation remain | 2026-11-23 |
-| sku-purchase-fulfillment     | monetization | [SKU purchase fulfillment](memory/monetization/sku-fulfillment.md)     | in-progress | Plans and IAM verified locally; migration, activation, and live validation remain         | 2026-11-29 |
+| sku-purchase-fulfillment     | monetization | [SKU purchase fulfillment](memory/monetization/sku-fulfillment.md)     | in-progress | Lite and revised packages local; web project notified; remote rollout remains             | 2026-12-02 |
 | guild-list-pagination        | discord      | [Guild list pagination](memory/discord/guild-list-pagination.md)       | done        | Local checks passed; live Discord pagination not exercised                                | 2026-11-08 |
-| guild-abac                   | permissions  | [Guild ABAC permissions](memory/permissions/guild-abac.md)             | in-progress | Direct guild policy verified locally; migration, deployment, and live validation remain   | 2026-11-29 |
+| guild-installer              | discord      | [Guild installer](memory/discord/installer.md)                         | in-progress | Administrator attestation and optional updates channel local; live validation remains     | 2026-12-02 |
+| guild-abac                   | permissions  | [Guild ABAC permissions](memory/permissions/guild-abac.md)             | in-progress | Lifetime features and guild voting local; remote rollout and live validation remain       | 2026-12-02 |
 
 Pub/sub was supplied as an example of the memory workflow, not as an approved project task.
 

@@ -6,113 +6,434 @@ import { executeCommandSafely } from "../../../bot/events/interactionCreate/exec
 import { ensureCommandPermissions } from "../../../bot/events/interactionCreate/permissions.ts";
 import messageEvent from "../../../bot/events/messageCreate/index.event.ts";
 import grantSubscription from "../../../bot/commands/super-admin/sa-grant-subscription.ts";
-import type { BotCommand, ExtendedClient } from "../../../bot/types.ts";
+import grantLifetimeFeatures from "../../../bot/commands/super-admin/sa-grant-lifetime-features.ts";
+import type {
+  BotCommand,
+  ExtendedClient,
+  TTSInput,
+} from "../../../bot/types.ts";
 import type { ChatInputCommandInteraction, Message } from "discord.js";
+import { Collection } from "discord.js";
+import speak from "../../../bot/commands/t.ts";
+import ClientInstance from "../../../bot/modules/ClientInstance.ts";
+import { TTSInstance } from "../../../bot/modules/tts/TTSInstance.ts";
+import {
+  freeGuild,
+  liteGuild,
+  starterGuild,
+  basicGuild,
+  plusGuild,
+} from "../../../bot/iam/policies.ts";
+import { ensureVotingAccess } from "../../../bot/events/messageCreate/votingAccess.ts";
+import { getTopGgApi } from "../../../bot/modules/topGg.ts";
 
-test("manual subscriptions require the owner and support guild, and refresh the recipient", async (t) => {
+test("guild votes unlock all members for the policy interval and survive a reload", async (t) => {
   const env = {
-    CLIENT_ID: process.env.CLIENT_ID,
+    DEV_MODE: process.env.DEV_MODE,
+    TOPGG_TOKEN: process.env.TOPGG_TOKEN,
     SUPABASE_URL: process.env.SUPABASE_URL,
     SUPABASE_SECRET_KEY: process.env.SUPABASE_SECRET_KEY,
   };
   Object.assign(process.env, {
-    CLIENT_ID: "100",
+    TOPGG_TOKEN: "test-vote-token",
     SUPABASE_URL: "https://example.supabase.co",
     SUPABASE_SECRET_KEY: "test-secret",
   });
+  delete process.env.DEV_MODE;
   t.after(() => {
     for (const [key, value] of Object.entries(env)) {
       if (value === undefined) delete process.env[key];
       else process.env[key] = value;
     }
   });
-  const db = getSupabaseAdmin()!;
-  const calls: string[] = [];
-  const endsAt = new Date(Date.now() + 86400000).toISOString();
-  t.mock.method(db, "rpc", (name: string, args: unknown) => {
-    calls.push(name);
-    if (name === "monetization_grant_manual_plan") {
-      assert.deepEqual(args, {
-        app: "100",
-        guild: "500",
-        actor: "1001",
-        operation: "123",
-        settings: {
-          policy_name: "plusGuild",
-          quantity: 70000,
-          rollover_months: 1,
-          features: ["emotion_tags", "voice_selection", "higher_voice_modules"],
-        },
-      });
+  const votes = new Map<string, string>();
+  let writes = 0;
+  t.mock.method(getSupabaseAdmin()!, "from", (table: string) => {
+    assert.equal(table, "guilds");
+    let id = "";
+    let update: { last_tts_vote_at: string } | undefined;
+    const query = {
+      select: () => query,
+      eq: (key: string, value: string) => {
+        assert.equal(key, "id");
+        id = value;
+        return query;
+      },
+      update: (value: { last_tts_vote_at: string }) => {
+        update = value;
+        return query;
+      },
+      or: (filter: string) => {
+        assert.match(filter, /last_tts_vote_at.lt/);
+        return query;
+      },
+      abortSignal: () => {
+        if (update) {
+          writes++;
+          votes.set(id, update.last_tts_vote_at);
+          return Promise.resolve({ error: null });
+        }
+        return {
+          single: async () => ({
+            data: { last_tts_vote_at: votes.get(id) ?? null },
+            error: null,
+          }),
+        };
+      },
+    };
+    return query;
+  });
+  let checks = 0;
+  let vote: { votedAt: Date } | null = null;
+  let fail = false;
+  t.mock.method(getTopGgApi()!, "getVote", async () => {
+    checks++;
+    if (fail) throw new Error("Top.gg unavailable");
+    return vote;
+  });
+  const replies: unknown[] = [];
+  const message = {
+    author: { id: "first" },
+    client: { user: { id: "100" } },
+    reply: async (reply: unknown) => {
+      replies.push(reply);
+    },
+  } as unknown as TTSInput;
+  const guild = {
+    id: "500",
+    policy: freeGuild,
+  } as ExtendedClient["installedGuilds"][number];
+  assert.equal(await ensureVotingAccess(message, guild), false);
+  assert.match(JSON.stringify(replies.at(-1)), /24 hours/);
+  vote = { votedAt: new Date() };
+  assert.equal(await ensureVotingAccess(message, guild), true);
+  assert.equal(writes, 1);
+  const before = checks;
+  message.author = { id: "second" } as TTSInput["author"];
+  vote = null;
+  assert.equal(await ensureVotingAccess(message, { ...guild }), true);
+  assert.equal(
+    checks,
+    before,
+    "another member reuses persisted server vote without API lookup",
+  );
+  assert.equal(
+    await ensureVotingAccess(message, { ...guild, id: "501" }),
+    false,
+    "different server remains locked",
+  );
+  votes.set("500", new Date(Date.now() - 25 * 3600000).toISOString());
+  assert.equal(await ensureVotingAccess(message, guild), false);
+  for (const policy of [liteGuild, starterGuild]) {
+    guild.policy = policy;
+    assert.equal(await ensureVotingAccess(message, guild), true);
+  }
+  votes.set("500", new Date(Date.now() - 73 * 3600000).toISOString());
+  assert.equal(await ensureVotingAccess(message, guild), false);
+  assert.match(JSON.stringify(replies.at(-1)), /72 hours/);
+  for (const policy of [basicGuild, plusGuild]) {
+    guild.policy = policy;
+    assert.equal(await ensureVotingAccess(message, guild), true);
+  }
+  guild.policy = freeGuild;
+  process.env.DEV_MODE = "true";
+  assert.equal(await ensureVotingAccess(message, guild), true);
+  process.env.DEV_MODE = "false";
+  fail = true;
+  assert.equal(await ensureVotingAccess(message, guild), false);
+  assert.match(JSON.stringify(replies.at(-1)), /couldn't verify/);
+});
+
+test("/t enforces room mode, roles and IAM length before entering shared speech processing", async (t) => {
+  const previousGuilds = ClientInstance.installedGuilds;
+  const env = {
+    CLIENT_ID: process.env.CLIENT_ID,
+    SUPABASE_URL: process.env.SUPABASE_URL,
+    SUPABASE_SECRET_KEY: process.env.SUPABASE_SECRET_KEY,
+    DEV_MODE: process.env.DEV_MODE,
+  };
+  Object.assign(process.env, {
+    CLIENT_ID: "100",
+    SUPABASE_URL: "https://example.supabase.co",
+    SUPABASE_SECRET_KEY: "test-secret",
+    DEV_MODE: "true",
+  });
+  t.after(() => {
+    ClientInstance.installedGuilds = previousGuilds;
+    for (const [key, value] of Object.entries(env)) {
+      if (value === undefined) delete process.env[key];
+      else process.env[key] = value;
     }
-    const data =
-      name === "monetization_grant_manual_plan"
-        ? {
-            guild_id: "500",
-            policy_name: "plusGuild",
-            quantity: 70000,
-            ends_at: endsAt,
-          }
-        : name === "monetization_get_guild_policy"
+  });
+  t.mock.method(getSupabaseAdmin()!, "rpc", (name: string) => ({
+    abortSignal: async () => ({
+      data:
+        name === "monetization_get_guild_policy"
           ? {
               application_id: "100",
               guild_id: "500",
-              policy_name: "plusGuild",
-              expires_at: endsAt,
+              policy_name: "freeGuild",
+              expires_at: null,
             }
           : {
               id: "500",
-              has_active_subscription: true,
-              token_limit: 70000,
+              token_limit: 5000,
               token_total_usage: 0,
               reserved_tokens: 0,
-            };
-    return { abortSignal: async () => ({ data, error: null }) };
-  });
+              has_active_subscription: false,
+            },
+      error: null,
+    }),
+  }));
   const guild = {
     id: "500",
-    policy: [],
-    settings: { logging: {} },
+    policy: freeGuild,
+    users: [],
+    settings: {
+      tts: {
+        setup_completed_at: "2026-12-01",
+        room_prefix_enabled: false,
+        listen_role_id: "700",
+      },
+      logging: {},
+    },
   } as unknown as ExtendedClient["installedGuilds"][number];
-  const client = {
-    ownerId: "1001",
-    installedGuilds: [guild],
-  } as ExtendedClient;
+  ClientInstance.installedGuilds = [guild];
   const replies: string[] = [];
+  let text = "Hello everyone";
+  const roles = new Collection<string, { name: string }>();
   const interaction = {
-    id: "123",
-    guildId: "1179157503766962176",
-    user: { id: "1002" },
+    id: "900",
+    guildId: "500",
+    channelId: "600",
+    guild: { id: "500" },
+    channel: { id: "600" },
+    user: { id: "800", username: "speaker" },
+    member: {
+      id: "800",
+      roles: { cache: roles },
+      voice: { channel: { id: "650" } },
+    },
+    inCachedGuild: () => true,
     deferReply: async () => {},
-    editReply: async (text: string) => {
-      replies.push(text);
+    editReply: async (reply: string) => {
+      replies.push(reply);
     },
-    options: {
-      getString: (name: string) => (name === "guild_id" ? "500" : "plusGuild"),
-    },
+    options: { getString: () => text },
   };
+  const client = {
+    installedGuilds: [guild],
+    users: { cache: new Collection() },
+    activeVoiceConnections: new Map(),
+  } as unknown as ExtendedClient;
+  let runs = 0;
+  t.mock.method(TTSInstance, "create", async (input: TTSInput) => {
+    assert.equal(
+      input.id,
+      interaction.id,
+      "token reservation uses the interaction's unique ID",
+    );
+    assert.equal(input.author.id, "800");
+    assert.equal(input.content, text);
+    assert.equal(input.commandInteraction, interaction);
+    return {
+      run: async () => {
+        runs++;
+      },
+    } as TTSInstance;
+  });
   const execute = () =>
-    grantSubscription.execute(
+    speak.execute(
       interaction as unknown as ChatInputCommandInteraction,
       client,
       guild,
     );
   await execute();
-  assert.equal(calls.length, 0);
-  interaction.user.id = "1001";
-  interaction.guildId = "500";
+  assert.match(replies.pop()!, /enable.*room mode/);
+  guild.settings.tts.room_prefix_enabled = true;
   await execute();
-  assert.equal(calls.length, 0);
-  interaction.guildId = "1179157503766962176";
+  assert.match(replies.pop()!, /role required/);
+  roles.set("700", { name: "Speaker" });
+  text = "a".repeat(301);
   await execute();
-  assert.equal(
-    calls.filter((name) => name === "monetization_grant_manual_plan").length,
-    1,
-  );
-  assert.equal(guild.has_active_subscription, true);
-  assert.ok(guild.policy.length > 0);
-  assert.match(replies.at(-1)!, /Granted.*plusGuild/);
+  assert.match(replies.pop()!, /maximum length of 300/);
+  assert.equal(runs, 0);
+  text = "Hello everyone";
+  await execute();
+  assert.equal(runs, 1);
 });
+
+test("/t rechecks room isolation after awaiting permissions and edits its ephemeral response", async (t) => {
+  const replies: string[] = [];
+  const guild = {
+    id: "500",
+    settings: { tts: { replies_enabled: false } },
+  } as unknown as ExtendedClient["installedGuilds"][number];
+  const client = {
+    activeVoiceConnections: new Map(),
+  } as unknown as ExtendedClient;
+  const input = {
+    id: "900",
+    channel: { id: "600" },
+    member: { voice: { channelId: "650", channel: { id: "650" } } },
+    commandInteraction: {
+      editReply: async (text: string) => {
+        replies.push(text);
+        return {
+          edit: async () => {
+            throw new Error(
+              "Ephemeral replies must use the interaction webhook",
+            );
+          },
+        };
+      },
+    },
+  } as unknown as TTSInput;
+  const instance = await TTSInstance.create(input, guild, client);
+  t.mock.method(instance, "_canRunTTS", async () => {
+    client.activeVoiceConnections.set("500", {
+      currentChannel: { id: "651" },
+    } as never);
+    return true;
+  });
+  await instance.run();
+  assert.match(replies.at(-1)!, /another voice channel/);
+  assert.equal(replies.length, 2);
+});
+
+for (const lifetime of [false, true]) {
+  const grantCommand = lifetime ? grantLifetimeFeatures : grantSubscription;
+  test(`${lifetime ? "Lifetime features" : "Manual subscriptions"} require the owner and support guild, and refresh the recipient`, async (t) => {
+    const env = {
+      CLIENT_ID: process.env.CLIENT_ID,
+      SUPABASE_URL: process.env.SUPABASE_URL,
+      SUPABASE_SECRET_KEY: process.env.SUPABASE_SECRET_KEY,
+    };
+    Object.assign(process.env, {
+      CLIENT_ID: "100",
+      SUPABASE_URL: "https://example.supabase.co",
+      SUPABASE_SECRET_KEY: "test-secret",
+    });
+    t.after(() => {
+      for (const [key, value] of Object.entries(env)) {
+        if (value === undefined) delete process.env[key];
+        else process.env[key] = value;
+      }
+    });
+    const db = getSupabaseAdmin()!;
+    const calls: string[] = [];
+    const endsAt = new Date(Date.now() + 86400000).toISOString();
+    t.mock.method(db, "rpc", (name: string, args: unknown) => {
+      calls.push(name);
+      if (name === "monetization_grant_manual_plan") {
+        assert.deepEqual(args, {
+          app: "100",
+          guild: "500",
+          actor: "1001",
+          operation: "123",
+          settings: {
+            policy_name: "plusGuild",
+            quantity: 100000,
+            rollover_months: 1,
+            features: [
+              "emotion_tags",
+              "voice_selection",
+              "higher_voice_modules",
+            ],
+          },
+        });
+      }
+      if (name === "monetization_grant_lifetime_features") {
+        assert.deepEqual(args, { app: "100", guild: "500", actor: "1001" });
+      }
+      const data =
+        name === "monetization_grant_manual_plan"
+          ? {
+              guild_id: "500",
+              policy_name: "plusGuild",
+              quantity: 100000,
+              ends_at: endsAt,
+            }
+          : name === "monetization_get_guild_policy"
+            ? {
+                application_id: "100",
+                guild_id: "500",
+                policy_name: "plusGuild",
+                expires_at: lifetime ? null : endsAt,
+              }
+            : {
+                id: "500",
+                has_active_subscription: !lifetime,
+                token_limit: lifetime ? 6000 : 100000,
+                token_total_usage: 0,
+                reserved_tokens: 0,
+              };
+      return { abortSignal: async () => ({ data, error: null }) };
+    });
+    const guild = {
+      id: "500",
+      policy: [],
+      settings: { logging: {} },
+    } as unknown as ExtendedClient["installedGuilds"][number];
+    const client = {
+      ownerId: "1001",
+      installedGuilds: [guild],
+    } as ExtendedClient;
+    const replies: string[] = [];
+    const interaction = {
+      id: "123",
+      guildId: "1179157503766962176",
+      user: { id: "1002" },
+      deferReply: async () => {},
+      editReply: async (text: string) => {
+        replies.push(text);
+      },
+      options: {
+        getString: (name: string) =>
+          name === "guild_id" ? "500" : "plusGuild",
+      },
+    };
+    const execute = () =>
+      grantCommand.execute(
+        interaction as unknown as ChatInputCommandInteraction,
+        client,
+        guild,
+      );
+    await execute();
+    assert.equal(calls.length, 0);
+    interaction.user.id = "1001";
+    interaction.guildId = "500";
+    await execute();
+    assert.equal(calls.length, 0);
+    interaction.guildId = "1179157503766962176";
+    await execute();
+    assert.equal(
+      calls.filter(
+        (name) =>
+          name ===
+          (lifetime
+            ? "monetization_grant_lifetime_features"
+            : "monetization_grant_manual_plan"),
+      ).length,
+      1,
+    );
+    assert.equal(guild.has_active_subscription, !lifetime);
+    assert.equal(guild.policy, plusGuild);
+    assert.equal(guild.settings.logging.token_limit, lifetime ? 6000 : 100000);
+    assert.match(
+      replies.at(-1)!,
+      lifetime
+        ? /Legacy Supporter.*no tokens or subscription/
+        : /Granted.*plusGuild/,
+    );
+    if (lifetime)
+      assert.deepEqual(calls, [
+        "monetization_grant_lifetime_features",
+        "monetization_get_guild_token_state",
+        "monetization_get_guild_policy",
+      ]);
+  });
+}
 
 test("owner permission override leaves the command free to reply and remains opt-in", async (t) => {
   const previousOverride = process.env.ADMIN_OVERRIDE;

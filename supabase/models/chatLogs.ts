@@ -1,8 +1,8 @@
-import type { Message } from "discord.js";
+import type { TTSInput } from "../../bot/types.ts";
 import { getSupabaseAdmin } from "../client.ts";
 
 export async function insertGuildChatLog(input: {
-  message: Message<boolean>;
+  message: TTSInput;
   spokenMessage: string;
   ttsMode: "channel" | "room_prefix";
 }): Promise<void> {

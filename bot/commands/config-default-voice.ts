@@ -53,7 +53,7 @@ const command: BotCommand = {
       !can(VOICE_MODULES[moduleId], isIntegrated)
     ) {
       await interaction.editReply(
-        "This server needs Higher Voice Modules to use that model. Standard speech uses ElevenLabs Flash v2.5.",
+        "This model is not included in this server's package. Choose a model from the available suggestions.",
       );
       return;
     }

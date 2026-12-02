@@ -176,6 +176,8 @@ export type Database = {
           listen_role_id: string | null
           replies_enabled: boolean
           room_prefix_enabled: boolean
+          confirmed_18_plus_only: boolean
+          updates_channel_id: string | null
           setup_completed_at: string | null
           tts_channel_id: string | null
           tts_channel_name: string
@@ -194,6 +196,8 @@ export type Database = {
           listen_role_id?: string | null
           replies_enabled?: boolean
           room_prefix_enabled?: boolean
+          confirmed_18_plus_only?: boolean
+          updates_channel_id?: string | null
           setup_completed_at?: string | null
           tts_channel_id?: string | null
           tts_channel_name?: string
@@ -212,6 +216,8 @@ export type Database = {
           listen_role_id?: string | null
           replies_enabled?: boolean
           room_prefix_enabled?: boolean
+          confirmed_18_plus_only?: boolean
+          updates_channel_id?: string | null
           setup_completed_at?: string | null
           tts_channel_id?: string | null
           tts_channel_name?: string
@@ -273,6 +279,7 @@ export type Database = {
         Row: {
           created_at: string
           is_banned: boolean
+          last_tts_vote_at: string | null
           has_active_subscription: boolean
           id: string
           joined_at: string
@@ -288,6 +295,7 @@ export type Database = {
         Insert: {
           created_at?: string
           is_banned?: boolean
+          last_tts_vote_at?: string | null
           has_active_subscription?: boolean
           id: string
           joined_at?: string
@@ -303,6 +311,7 @@ export type Database = {
         Update: {
           created_at?: string
           is_banned?: boolean
+          last_tts_vote_at?: string | null
           has_active_subscription?: boolean
           id?: string
           joined_at?: string
@@ -484,6 +493,10 @@ export type Database = {
       }
       monetization_grant_manual_plan: {
         Args: { app: string; guild: string; actor: string; operation: string; settings: Json }
+        Returns: Json
+      }
+      monetization_grant_lifetime_features: {
+        Args: { app: string; guild: string; actor: string }
         Returns: Json
       }
       monetization_remove_plan: {

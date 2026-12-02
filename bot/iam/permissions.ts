@@ -12,7 +12,10 @@ export function allow(
   return { permission, moduleIds };
 }
 
-export function limit(permission: "maxCharacters", value: number) {
+export function limit<T extends "maxCharacters" | "voteIntervalHours">(
+  permission: T,
+  value: number | null,
+) {
   return { permission, value };
 }
 
@@ -54,11 +57,10 @@ export function useTextLength(length: number) {
     if (limits.length !== 1) return false;
     const maximum = limits[0].value;
     return (
-      Number.isSafeInteger(maximum) &&
-      maximum > 0 &&
       Number.isSafeInteger(length) &&
       length >= 0 &&
-      length <= maximum
+      (maximum === null ||
+        (Number.isSafeInteger(maximum) && maximum > 0 && length <= maximum))
     );
   };
 }

@@ -1,5 +1,5 @@
-import { Message, TextChannel } from "discord.js";
-import type { ExtendedClient } from "../../types.ts";
+import type { Message, GuildTextBasedChannel } from "discord.js";
+import type { ExtendedClient, TTSInput } from "../../types.ts";
 import { insertGuildChatLog } from "../../../supabase/models/chatLogs.ts";
 import { upsertGuildMember } from "../../../supabase/models/users.ts";
 import {
@@ -28,21 +28,21 @@ import {
 } from "../../../supabase/models/voice.ts";
 
 export class TTSInstance {
-  private message: Message<true>;
-  public channel: TextChannel;
+  private message: TTSInput;
+  public channel: GuildTextBasedChannel;
   public reply?: Message;
   private guild: DBGuildWithSettings;
   private client: ExtendedClient;
   private voice: DBVoiceUser | DBVoiceRole | null = null;
 
   constructor(
-    message: Message<true>,
+    message: TTSInput,
     guild: DBGuildWithSettings,
     client: ExtendedClient,
   ) {
     this.message = message;
     this.guild = guild;
-    this.channel = message.channel as TextChannel;
+    this.channel = message.channel;
     this.client = client;
   }
 
@@ -51,7 +51,7 @@ export class TTSInstance {
   }
 
   static async create(
-    message: Message<true>,
+    message: TTSInput,
     guild: DBGuildWithSettings,
     client: ExtendedClient,
   ): Promise<TTSInstance> {
@@ -64,6 +64,9 @@ export class TTSInstance {
 
   async sendMessage(messageToSend: string) {
     try {
+      if (this.message.commandInteraction) {
+        return await this.message.commandInteraction.editReply(messageToSend);
+      }
       if (!this.checkIfRepliesAreEnabled()) {
         console.log("Replies are disabled for this guild. Skipping reply.");
         return;
@@ -87,14 +90,37 @@ export class TTSInstance {
   }
 
   async run() {
-    let voiceInstance = this.client.activeVoiceConnections.get(this.guild.id);
     try {
+      const requestedChannelId = this.message.member?.voice.channelId;
       // Get or create a VoiceInstance for the guild and join the user's voice channel to play the TTS message
       if (!(await this._canRunTTS())) {
         return;
       }
+      if (
+        this.message.commandInteraction &&
+        requestedChannelId !== this.message.member?.voice.channelId
+      ) {
+        await this.updateReply(
+          "Your voice channel changed. Please run `/t` again in your current channel.",
+        );
+        return;
+      }
 
       if (this.message.member && this.message.member.voice.channel) {
+        let voiceInstance = this.client.activeVoiceConnections.get(
+          this.guild.id,
+        );
+        if (
+          this.message.commandInteraction &&
+          voiceInstance &&
+          voiceInstance.currentChannel.id !==
+            this.message.member.voice.channel.id
+        ) {
+          await this.updateReply(
+            "Lerche is already speaking in another voice channel. Join that channel or wait for her to disconnect.",
+          );
+          return;
+        }
         if (!voiceInstance) {
           voiceInstance = new VoiceInstance(
             this.guild,
@@ -127,7 +153,7 @@ export class TTSInstance {
           this.guild,
         );
         if (!prepared.text) {
-          await this.reply?.edit(
+          await this.updateReply(
             "There is no text to read after removing voice tags.",
           );
           return;
@@ -146,7 +172,7 @@ export class TTSInstance {
         voiceInstance.resetIdleCountdown();
 
         if (this.reply) {
-          await this.reply.edit("Message played in voice channel.");
+          await this.updateReply("Message played in voice channel.");
         }
 
         if (
@@ -163,13 +189,21 @@ https://top.gg/bot/1511773768438251660#reviews`,
         await this.sendUsageUpdate(previousTotalUsage, generated.state);
       } else {
         console.warn("User is not in a voice channel. Cannot play TTS.");
-        this.reply?.edit(
+        await this.updateReply(
           "Please join a voice channel to hear the TTS message.",
         );
       }
     } catch (error) {
       console.error("Error running TTS:", error);
       throw new Error("Failed to run TTS.");
+    }
+  }
+
+  async updateReply(content: string): Promise<void> {
+    if (this.message.commandInteraction) {
+      await this.message.commandInteraction.editReply(content);
+    } else {
+      await this.reply?.edit(content);
     }
   }
 
@@ -185,7 +219,7 @@ https://top.gg/bot/1511773768438251660#reviews`,
         console.warn(
           `Lerche does not have permission to join the voice channel "${this.message.member?.voice.channel?.name}". Missing permissions: ${canJoin.missingPermissions.join(", ")}. Cannot play TTS.`,
         );
-        await this.reply?.edit(
+        await this.updateReply(
           `Lerche does not have permission to join the voice channel "${this.message.member?.voice.channel?.name}". Missing permissions: ${canJoin.missingPermissions.join(", ")}. Cannot play TTS.`,
         );
         return false;

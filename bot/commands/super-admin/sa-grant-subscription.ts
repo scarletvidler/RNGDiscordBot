@@ -25,6 +25,7 @@ const command: BotCommand = {
         .setName("plan")
         .setDescription("The subscription plan to grant.")
         .addChoices(
+          { name: "Lite", value: "liteGuild" },
           { name: "Starter", value: "starterGuild" },
           { name: "Basic", value: "basicGuild" },
           { name: "Plus", value: "plusGuild" },

@@ -58,7 +58,7 @@ SKUs, subscription scope, and consumable top-up types before writing any rules.
 Choose the environment file explicitly, then preview the rules:
 
 ```sh
-node --env-file=.env.beta --import tsx supabase/configurePlans.ts --app APPLICATION_ID --effective-from 2026-12-01T00:00:00Z --starter STARTER_SKU_ID --basic BASIC_SKU_ID --plus PLUS_SKU_ID
+node --env-file=.env.beta --import tsx supabase/configurePlans.ts --app APPLICATION_ID --effective-from 2026-12-01T00:00:00Z --lite LITE_SKU_ID --starter STARTER_SKU_ID --basic BASIC_SKU_ID --plus PLUS_SKU_ID
 ```
 
 Replace the uppercase placeholders with real IDs and use the intended launch

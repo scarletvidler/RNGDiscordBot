@@ -9,6 +9,29 @@ import type { DBVoiceUser } from "../../../../supabase/models/voice.ts";
 
 import { allow } from "../../../../bot/iam/permissions.ts";
 import { type IAM_Guild_Policy } from "../../../../bot/iam/objects.ts";
+import { can, limit, useTextLength } from "../../../../bot/iam/permissions.ts";
+import {
+  freeGuild,
+  liteGuild,
+  starterGuild,
+  basicGuild,
+  plusGuild,
+} from "../../../../bot/iam/policies.ts";
+
+test("Free and Lite have a message character cap; missing or invalid limits still deny", () => {
+  assert.equal(can({ policy: freeGuild }, useTextLength(300)), true);
+  assert.equal(can({ policy: freeGuild }, useTextLength(301)), false);
+  assert.equal(can({ policy: liteGuild }, useTextLength(301)), false);
+  for (const policy of [starterGuild, basicGuild, plusGuild]) {
+    assert.equal(can({ policy }, useTextLength(100_000)), true);
+    assert.equal(can({ policy }, useTextLength(-1)), false);
+  }
+  assert.equal(can({ policy: [] }, useTextLength(1)), false);
+  assert.equal(
+    can({ policy: [limit("maxCharacters", NaN)] }, useTextLength(1)),
+    false,
+  );
+});
 const standard = {
   policy: [
     allow("modules", "elevenlabs:eleven_flash_v2_5"),
@@ -66,6 +89,14 @@ test("voice and model access are checked independently", () => {
     voice_provider: "elevenlabs:eleven_v3",
     voice_id: "personal-voice",
   } as DBVoiceUser;
+  assert.deepEqual(getSpeechOptions(settings, null, { policy: basicGuild }), {
+    model: "elevenlabs:eleven_v3",
+    voiceId: "guild-voice",
+  });
+  assert.deepEqual(getSpeechOptions(settings, voice, { policy: basicGuild }), {
+    model: "elevenlabs:eleven_v3",
+    voiceId: "personal-voice",
+  });
   assert.deepEqual(
     getSpeechOptions(settings, voice, {
       policy: [...standard.policy, allow("voiceSelection")],

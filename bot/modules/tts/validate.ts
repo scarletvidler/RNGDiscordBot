@@ -1,21 +1,10 @@
-import type { Message } from "discord.js";
-import ClientInstance from "../ClientInstance.ts";
+import type { TTSInput } from "../../types.ts";
 import { getCleanDisplayName, getCleanName } from "../../helpers/getClean.ts";
 
-export default function validateMessageContent(
-  message: Message<boolean>,
-): string {
+export default function validateMessageContent(message: TTSInput): string {
   try {
     const CUSTOM_EMOJI_REGEX = /<a?:[A-Za-z0-9_]+:\d+>/g;
     let content = message.content.trim();
-    const roomPrefixEnabled =
-      ClientInstance.installedGuilds.find((g) => g.id === message.guildId)
-        ?.settings.tts.room_prefix_enabled ?? false;
-
-    if (roomPrefixEnabled) {
-      content = content.replace(/^\/t(?:\s+|$)/i, "").trim();
-    }
-
     content = content.replace(/\n/g, " ");
 
     content = content.replace(CUSTOM_EMOJI_REGEX, (match) => {

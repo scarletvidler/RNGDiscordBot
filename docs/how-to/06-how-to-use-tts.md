@@ -3,7 +3,7 @@
 To make Lerche speak in the normal TTS channel mode:
 
 1. Join a voice channel.
-2. Go to the configured TTS text channel.
+2. Open the configured TTS channel's chat. This can be a text channel or the text chat inside a voice channel.
 3. Type your message.
 4. Lerche will join your voice channel and read it aloud.
 
@@ -11,10 +11,10 @@ Admins can switch to room mode with:
 
 `/toggle-tts-mode`
 
-In room mode, type `/t` followed by your message in a text channel. Lerche reads it in the voice channel you are currently in.
+In room mode, select Lerche’s `/t` slash command and enter your message in its `text` option. Lerche reads it in the voice channel you are currently in.
 
 Example:
 
-`/t Hello everyone!`
+`/t text:Hello everyone!`
 
-Messages must be `300 characters` or less. Mentions and links are cleaned up before being spoken, so Lerche will try to say them in a more natural way.
+Free and Lite servers can send up to 300 characters per message. Starter, Basic, and Plus have no Lerche per-message character limit; Discord and speech-provider limits still apply, and speech uses the server's token balance. Mentions and links are cleaned up before being spoken, so Lerche will try to say them in a more natural way.
