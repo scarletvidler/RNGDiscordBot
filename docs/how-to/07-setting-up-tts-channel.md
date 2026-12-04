@@ -1,13 +1,15 @@
-# TTS - Setting Up The TTS Channel
+# TTS - Choosing Listening Channels
 
-Run `/tts-install` to let Lerche create a dedicated text channel or select an existing text or voice channel.
+Run `/tts-install` to let Lerche create a text channel or select several existing text and voice channels. For example, she can listen to both `#tts-chat` and the text chat inside your General voice channel.
 
 Admins can change this with:
 
-`/config-channel-name channel: #bot-tts`
+`/config-channel-name`
 
-Lerche checks that she can view the selected channel, send messages, and read its message history before saving it.
+The channel picker shows the current selections. Select all channels you want Lerche to listen to, keeping the existing selections you still want and deselecting any you want to remove. You can choose up to 25 channels. Submitting saves the list and enables channel mode.
 
-If you select a voice channel, Lerche reads messages sent in that channel's text chat. You still need to join a voice channel to hear her, and the usual TTS role and package limits apply.
+Lerche checks that she can view every selected channel, send messages, and read message history before saving the list. If any channel is inaccessible, nothing changes.
 
-Admins can use `/toggle-tts-mode` if the server would rather use the `/t` command instead of one dedicated TTS channel.
+If you select a voice channel, Lerche reads messages sent in that channel's text chat. You still need to join a voice channel to use TTS, and the usual TTS role and package limits apply. All listening channels share Lerche's existing voice connection and playback queue; selecting a voice channel's chat does not make her move there.
+
+Admins can use `/toggle-tts-mode` if the server would rather use the `/t` command instead of listening automatically. The listening-channel list is retained for when you switch back.

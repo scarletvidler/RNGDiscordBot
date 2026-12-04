@@ -9,7 +9,7 @@ import {
   selectVoice,
   isIntegrated,
 } from "../iam/permissions.ts";
-import { VOICE_MODULES, isVoiceModuleId } from "../iam/objects.ts";
+import { VOICE_MODULES, resolveVoiceModuleId } from "../iam/objects.ts";
 import { refreshGuildState } from "../modules/refreshGuildState.ts";
 import { getDefaultVoiceId } from "../config/defaults.ts";
 import { autocompleteVoiceModels } from "../modules/autocompleteVoiceModels.ts";
@@ -35,8 +35,10 @@ const command: BotCommand = {
   async execute(interaction, client, guild) {
     await interaction.deferReply();
     await refreshGuildState(guild);
-    const selectedModel = interaction.options.getString("model-type", true);
-    if (!isVoiceModuleId(selectedModel)) {
+    const selectedModel = resolveVoiceModuleId(
+      interaction.options.getString("model-type", true),
+    );
+    if (!selectedModel) {
       await interaction.editReply("That TTS model is not supported.");
       return;
     }

@@ -5,6 +5,73 @@ import { setTimeout } from "node:timers/promises";
 import { PGlite } from "@electric-sql/pglite";
 import { VOICE_MODULES } from "../../bot/iam/objects.ts";
 
+test("listening-channel migration preserves configured channels and keeps guild lists separate", async (t) => {
+  const db = new PGlite();
+  t.after(() => db.close());
+  await db.exec(`
+    create table public.guild_tts_settings (
+      guild_id text primary key,
+      tts_channel_id text,
+      tts_channel_name text not null default 'tts'
+    );
+    insert into public.guild_tts_settings values
+      ('configured', 'channel-1', 'old-name'),
+      ('name-only', null, 'voice-chat');
+  `);
+  await db.exec(
+    await readFile(
+      new URL(
+        "../../supabase/migrations/20261204000000_multiple_tts_channels.sql",
+        import.meta.url,
+      ),
+      "utf8",
+    ),
+  );
+  assert.deepEqual(
+    (
+      await db.query(
+        "select guild_id, tts_channel_name, tts_channel_ids from guild_tts_settings order by guild_id",
+      )
+    ).rows,
+    [
+      {
+        guild_id: "configured",
+        tts_channel_name: "old-name",
+        tts_channel_ids: ["channel-1"],
+      },
+      {
+        guild_id: "name-only",
+        tts_channel_name: "voice-chat",
+        tts_channel_ids: null,
+      },
+    ],
+  );
+  assert.deepEqual(
+    (
+      await db.query(
+        "insert into guild_tts_settings (guild_id) values ('new') returning tts_channel_ids",
+      )
+    ).rows,
+    [{ tts_channel_ids: [] }],
+  );
+  await db.query(
+    "update guild_tts_settings set tts_channel_ids = $1 where guild_id = $2",
+    [["text-chat", "voice-chat"], "configured"],
+  );
+  assert.deepEqual(
+    (
+      await db.query(
+        "select guild_id, tts_channel_ids from guild_tts_settings order by guild_id",
+      )
+    ).rows,
+    [
+      { guild_id: "configured", tts_channel_ids: ["text-chat", "voice-chat"] },
+      { guild_id: "name-only", tts_channel_ids: null },
+      { guild_id: "new", tts_channel_ids: [] },
+    ],
+  );
+});
+
 test("IAM model migration preserves voices, updates defaults, and rolls back unknown IDs", async (t) => {
   const db = new PGlite();
   t.after(() => db.close());

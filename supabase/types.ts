@@ -180,6 +180,7 @@ export type Database = {
           updates_channel_id: string | null
           setup_completed_at: string | null
           tts_channel_id: string | null
+          tts_channel_ids: string[] | null
           tts_channel_name: string
           tts_model: string
           tts_ping_sound_enabled: boolean
@@ -200,6 +201,7 @@ export type Database = {
           updates_channel_id?: string | null
           setup_completed_at?: string | null
           tts_channel_id?: string | null
+          tts_channel_ids?: string[] | null
           tts_channel_name?: string
           tts_model?: string
           tts_ping_sound_enabled?: boolean
@@ -220,6 +222,7 @@ export type Database = {
           updates_channel_id?: string | null
           setup_completed_at?: string | null
           tts_channel_id?: string | null
+          tts_channel_ids?: string[] | null
           tts_channel_name?: string
           tts_model?: string
           tts_ping_sound_enabled?: boolean

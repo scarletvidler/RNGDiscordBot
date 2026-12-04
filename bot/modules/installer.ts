@@ -53,8 +53,8 @@ type InstallerMessage = Awaited<
   ReturnType<ChatInputCommandInteraction["fetchReply"]>
 >;
 type ChannelChoice =
-  | { create: true; channel: null }
-  | { create: false; channel: TextChannel | VoiceChannel }
+  | { create: true; channels: [] }
+  | { create: false; channels: (TextChannel | VoiceChannel)[] }
   | null;
 
 export async function installer(
@@ -98,7 +98,7 @@ export async function installer(
     const roomPrefixEnabled = await askForMode(interaction, message, id);
     const channelChoice = roomPrefixEnabled
       ? null
-      : await askForChannel(interaction, message, guild, id);
+      : await askForChannels(interaction, message, guild, id);
     const wantsUpdates = await askYesNo(
       interaction,
       message,
@@ -165,10 +165,11 @@ export async function installer(
     }
 
     const createdChannels: TextChannel[] = [];
-    let selectedChannel = channelChoice?.channel ?? null;
+    const selectedChannels: (TextChannel | VoiceChannel)[] =
+      channelChoice?.channels ?? [];
     try {
       if (channelChoice?.create) {
-        selectedChannel = await guild.channels.create({
+        const selectedChannel = await guild.channels.create({
           name: DEFAULTS.ttsChannelName,
           type: ChannelType.GuildText,
           reason: `Lerche setup confirmed by ${interaction.user.tag}`,
@@ -184,8 +185,9 @@ export async function installer(
           ],
         });
         createdChannels.push(selectedChannel);
+        selectedChannels.push(selectedChannel);
       }
-      if (selectedChannel) {
+      for (const selectedChannel of selectedChannels) {
         const result = await canLerchePerformAction(
           guild,
           REQUIRED_TEXT_PERMISSIONS,
@@ -193,7 +195,7 @@ export async function installer(
         );
         if (!result.allowed)
           throw new Error(
-            `The TTS channel is missing: ${result.missingPermissions.join(", ")}.`,
+            `The TTS channel <#${selectedChannel.id}> is missing: ${result.missingPermissions.join(", ")}.`,
           );
       }
       if (wantsUpdates) {
@@ -239,8 +241,9 @@ export async function installer(
         guild_id: guild.id,
         listen_role_id: listenRoleId,
         room_prefix_enabled: roomPrefixEnabled,
-        tts_channel_id: selectedChannel?.id ?? null,
-        tts_channel_name: selectedChannel?.name ?? DEFAULTS.ttsChannelName,
+        tts_channel_ids: roomPrefixEnabled
+          ? extendedGuild.settings.tts.tts_channel_ids
+          : selectedChannels.map((channel) => channel.id),
         default_voice_id: voiceId,
         tts_model: model,
         confirmed_18_plus_only: true,
@@ -262,7 +265,7 @@ export async function installer(
     }
     const channelText = roomPrefixEnabled
       ? "`/t` room mode"
-      : `<#${selectedChannel?.id}>`;
+      : selectedChannels.map((channel) => `<#${channel.id}>`).join(", ");
     await interaction.editReply({
       content: `Lerche is ready. **18+ only confirmed.** TTS is available to ${formatRole(guild, listenRoleId)} using ${channelText}, with **${VOICE_MODULES[model].name}**.${wantsUpdates ? ` Updates channel: <#${updatesChannel!.id}>.` : ""}`,
       components: [],
@@ -399,9 +402,10 @@ async function askForMode(
     .setPlaceholder("Choose how messages trigger TTS")
     .addOptions(
       {
-        label: "Dedicated TTS channel",
+        label: "Listening channels",
         value: "channel",
-        description: "Read messages from one text or voice channel’s chat.",
+        description:
+          "Read messages from selected text and voice channels’ chats.",
       },
       {
         label: "/t room mode",
@@ -412,7 +416,7 @@ async function askForMode(
 
   await interaction.editReply({
     content:
-      "Choose a TTS mode. A **dedicated channel** reads eligible messages automatically. **`/t` room mode** uses the `/t text:...` slash command to speak in the sender’s current voice channel.",
+      "Choose a TTS mode. **Listening channels** read eligible messages automatically from the channels you select. **`/t` room mode** uses the `/t text:...` slash command to speak in the sender’s current voice channel.",
     components: [
       new ActionRowBuilder<StringSelectMenuBuilder>().addComponents(menu),
     ],
@@ -430,7 +434,7 @@ async function askForMode(
   return selection.values[0] === "prefix";
 }
 
-async function askForChannel(
+async function askForChannels(
   interaction: ChatInputCommandInteraction,
   message: InstallerMessage,
   guild: Guild,
@@ -438,7 +442,7 @@ async function askForChannel(
 ): Promise<Exclude<ChannelChoice, null>> {
   const createMenu = new StringSelectMenuBuilder()
     .setCustomId(`${id}:create-channel`)
-    .setPlaceholder("Create or select a channel")
+    .setPlaceholder("Create a channel or select existing channels")
     .addOptions(
       {
         label: "Create Lerche TTS",
@@ -446,9 +450,9 @@ async function askForChannel(
         description: "Allow Lerche to create and configure a new text channel.",
       },
       {
-        label: "Use an existing channel",
+        label: "Use existing channels",
         value: "existing",
-        description: "Select an existing text or voice channel.",
+        description: "Select one or more text or voice channels.",
       },
     );
   await interaction.editReply({
@@ -477,19 +481,20 @@ async function askForChannel(
         `Lerche cannot create a channel because she is missing: ${result.missingPermissions.join(", ")}. Rerun setup after granting it, or choose an existing channel.`,
       );
     }
-    return { create: true, channel: null };
+    return { create: true, channels: [] };
   }
 
+  let channelPrompt =
+    "Choose up to 25 text or voice channels whose chats Lerche should read. She must be able to view each channel, send messages, and read message history.";
   while (true) {
     const channelMenu = new ChannelSelectMenuBuilder()
       .setCustomId(`${id}:channel`)
-      .setPlaceholder("Choose a text or voice channel")
+      .setPlaceholder("Choose text or voice channels")
       .setChannelTypes(ChannelType.GuildText, ChannelType.GuildVoice)
       .setMinValues(1)
-      .setMaxValues(1);
+      .setMaxValues(25);
     await interaction.editReply({
-      content:
-        "Choose the text or voice channel whose chat Lerche should read. She must be able to view it, send messages, and read message history.",
+      content: channelPrompt,
       components: [
         new ActionRowBuilder<ChannelSelectMenuBuilder>().addComponents(
           channelMenu,
@@ -509,28 +514,31 @@ async function askForChannel(
     }
     await selection.deferUpdate();
 
-    const channel = await guild.channels.fetch(selection.values[0]);
-    if (
-      !channel ||
-      (channel.type !== ChannelType.GuildText &&
-        channel.type !== ChannelType.GuildVoice)
-    )
-      continue;
-    const result = await canLerchePerformAction(
-      guild,
-      REQUIRED_TEXT_PERMISSIONS,
-      channel,
-    );
-    if (result.allowed) return { create: false, channel };
-
-    await interaction.editReply({
-      content: `Lerche cannot use <#${channel.id}> because she is missing: **${result.missingPermissions.join(", ")}**. Fix its permissions or select another channel.`,
-      components: [
-        new ActionRowBuilder<ChannelSelectMenuBuilder>().addComponents(
-          channelMenu,
-        ),
-      ],
-    });
+    const channels: (TextChannel | VoiceChannel)[] = [];
+    for (const channelId of new Set(selection.values)) {
+      const channel = await guild.channels.fetch(channelId);
+      if (
+        !channel ||
+        (channel.type !== ChannelType.GuildText &&
+          channel.type !== ChannelType.GuildVoice)
+      ) {
+        channelPrompt =
+          "One of those channels is unavailable. Please select your listening channels again.";
+        break;
+      }
+      const result = await canLerchePerformAction(
+        guild,
+        REQUIRED_TEXT_PERMISSIONS,
+        channel,
+      );
+      if (!result.allowed) {
+        channelPrompt = `Lerche cannot use <#${channel.id}> because she is missing: **${result.missingPermissions.join(", ")}**. Fix its permissions or select your listening channels again.`;
+        break;
+      }
+      channels.push(channel);
+    }
+    if (channels.length && channels.length === selection.values.length)
+      return { create: false, channels };
   }
 }
 
@@ -675,7 +683,7 @@ async function askForConfirmation(
     ? "`/t` room mode"
     : channelChoice?.create
       ? "Create a new **Lerche TTS** channel"
-      : `<#${channelChoice?.channel.id}>`;
+      : channelChoice?.channels.map((channel) => `<#${channel.id}>`).join(", ");
   const confirm = new ButtonBuilder()
     .setCustomId(`${id}:confirm`)
     .setLabel("Confirm setup")
@@ -690,7 +698,7 @@ async function askForConfirmation(
       "Age restriction: **18+ users only confirmed**",
       `Updates channel: ${updatesSummary}`,
       `Allowed users: ${formatRole(guild, roleId)}`,
-      `Mode/channel: ${mode}`,
+      `Mode/channels: ${mode}`,
       `Default model: **${VOICE_MODULES[model].name}**`,
       `Default voice ID: \`${voiceId}\``,
     ].join("\n"),

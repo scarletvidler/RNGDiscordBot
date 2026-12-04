@@ -26,6 +26,7 @@ import {
 } from "../../../bot/iam/policies.ts";
 import { ensureVotingAccess } from "../../../bot/events/messageCreate/votingAccess.ts";
 import { getTopGgApi } from "../../../bot/modules/topGg.ts";
+import isValidTTS from "../../../bot/modules/tts/isValidTTS.ts";
 
 test("guild votes unlock all members for the policy interval and survive a reload", async (t) => {
   const env = {
@@ -152,7 +153,7 @@ test("guild votes unlock all members for the policy interval and survive a reloa
   assert.match(JSON.stringify(replies.at(-1)), /couldn't verify/);
 });
 
-test("/t enforces room mode, roles and IAM length before entering shared speech processing", async (t) => {
+test("listening channels and /t enforce guild isolation, roles and IAM length before speech", async (t) => {
   const previousGuilds = ClientInstance.installedGuilds;
   const env = {
     CLIENT_ID: process.env.CLIENT_ID,
@@ -201,6 +202,8 @@ test("/t enforces room mode, roles and IAM length before entering shared speech 
       tts: {
         setup_completed_at: "2026-12-01",
         room_prefix_enabled: false,
+        tts_channel_ids: ["600", "601"],
+        tts_channel_name: "tts",
         listen_role_id: "700",
       },
       logging: {},
@@ -256,9 +259,56 @@ test("/t enforces room mode, roles and IAM length before entering shared speech 
       client,
       guild,
     );
+  const message = {
+    guildId: "500",
+    guild: interaction.guild,
+    channel: { id: "600", name: "tts" },
+    author: interaction.user,
+    member: interaction.member,
+    content: text,
+    pinned: false,
+  } as unknown as TTSInput;
+  await assert.rejects(isValidTTS(message), /role required/);
+  roles.set("700", { name: "Speaker" });
+  for (const id of ["600", "601"]) {
+    message.channel.id = id;
+    assert.equal(await isValidTTS(message), true);
+  }
+  message.channel.id = "602";
+  assert.equal(
+    await isValidTTS(message),
+    false,
+    "matching names do not override configured IDs",
+  );
+  message.channel.id = "600";
+  message.guildId = "501";
+  assert.equal(
+    await isValidTTS(message),
+    false,
+    "another guild cannot use this list",
+  );
+  message.guildId = "500";
+  guild.settings.tts.tts_channel_ids = [];
+  assert.equal(
+    await isValidTTS(message),
+    false,
+    "an empty list listens nowhere",
+  );
+  guild.settings.tts.tts_channel_ids = null;
+  assert.equal(
+    await isValidTTS(message),
+    true,
+    "older name-only settings still work",
+  );
+  roles.clear();
   await execute();
   assert.match(replies.pop()!, /enable.*room mode/);
   guild.settings.tts.room_prefix_enabled = true;
+  assert.equal(
+    await isValidTTS(message),
+    false,
+    "room mode ignores ordinary messages",
+  );
   await execute();
   assert.match(replies.pop()!, /role required/);
   roles.set("700", { name: "Speaker" });

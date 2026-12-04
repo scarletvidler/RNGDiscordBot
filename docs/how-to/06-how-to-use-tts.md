@@ -3,9 +3,9 @@
 To make Lerche speak in the normal TTS channel mode:
 
 1. Join a voice channel.
-2. Open the configured TTS channel's chat. This can be a text channel or the text chat inside a voice channel.
+2. Open any of the configured listening channels. This can be a text channel or the text chat inside a voice channel.
 3. Type your message.
-4. Lerche will join your voice channel and read it aloud.
+4. Lerche will join your voice channel if she is not already connected, then read it aloud through her current voice connection. All listening channels share that connection.
 
 Admins can switch to room mode with:
 

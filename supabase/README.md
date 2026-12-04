@@ -48,6 +48,20 @@ file in one call can otherwise hide this difference from the hosted CLI runner.
 
 See the [Supabase CLI v3 migration guide](https://supabase.com/docs/guides/local-development/cli/migrating-to-v3).
 
+## Multiple listening channels rollout
+
+`20261204000000_multiple_tts_channels.sql` copies each stored channel ID into
+`tts_channel_ids`. Older name-only settings remain `null` and keep their existing
+name lookup until an administrator chooses channels. New settings default to an
+empty list, which listens nowhere until setup.
+
+Stop the old bot before applying this migration, then start the new version.
+The old `tts_channel_id` column is retained, but the new bot reads and writes the
+list only; changes made by an old bot after the backfill would not update it.
+Do not roll back to the old bot after configuring multiple channels without
+first deciding which single channel to retain. No remote migration is implied
+by adding the file locally.
+
 ## Configure plan SKUs
 
 Create the actual Discord guild-subscription SKUs first and let Lerche's catalog

@@ -108,6 +108,13 @@ export function isVoiceModuleId(value: string): value is IAM_Voice_Module_Id {
   return Object.hasOwn(VOICE_MODULES, value);
 }
 
+export function resolveVoiceModuleId(value: string) {
+  const input = value.trim().toLowerCase();
+  return (Object.keys(VOICE_MODULES) as IAM_Voice_Module_Id[]).find(
+    (id) => id === input || VOICE_MODULES[id].name.toLowerCase() === input,
+  );
+}
+
 export const modules = "modules";
 export const voiceSelection = "voiceSelection";
 export const emotionTags = "emotionTags";

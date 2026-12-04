@@ -4,6 +4,7 @@ import { ChannelType, Collection } from "discord.js";
 import { installer } from "../../../bot/modules/installer.ts";
 import defaultVoice from "../../../bot/commands/config-default-voice.ts";
 import personalVoice from "../../../bot/commands/personal-set-my-voice.ts";
+import configureChannels from "../../../bot/commands/config-channel-name.ts";
 import ElevenLabs from "../../../bot/modules/ElevenLabs.ts";
 import FishAudio from "../../../bot/modules/FishAudio.ts";
 import { getSupabaseAdmin } from "../../../supabase/client.ts";
@@ -90,7 +91,7 @@ test("voice dropdowns follow guild policy and exclude unintegrated models", asyn
   assert.equal(choices.length, 0);
 });
 
-test("voice commands deny unavailable benefits before provider calls or setting writes", async (t) => {
+test("voice commands resolve copied models while enforcing package access before provider calls or writes", async (t) => {
   const oldApp = process.env.CLIENT_ID;
   process.env.CLIENT_ID = "100";
   const oldUrl = process.env.SUPABASE_URL;
@@ -107,6 +108,7 @@ test("voice commands deny unavailable benefits before provider calls or setting 
   });
   const db = getSupabaseAdmin()!;
   let deferred = false;
+  let policyName = "freeGuild";
   t.mock.method(db, "rpc", (name: string) => {
     assert.equal(deferred, true, "acknowledge before database refresh");
     assert.ok(
@@ -129,7 +131,7 @@ test("voice commands deny unavailable benefits before provider calls or setting 
             : {
                 application_id: "100",
                 guild_id: "500",
-                policy_name: "freeGuild",
+                policy_name: policyName,
                 expires_at: null,
               },
         error: null,
@@ -137,20 +139,33 @@ test("voice commands deny unavailable benefits before provider calls or setting 
     };
   });
 
-  t.mock.method(db, "from", () => {
-    throw new Error("Unexpected setting write");
+  let allowWrite = false;
+  const writes: Record<string, unknown>[] = [];
+  t.mock.method(db, "from", (table: string) => {
+    assert.equal(allowWrite, true, "denied commands must not write settings");
+    assert.ok(["guild_voices", "guild_tts_settings"].includes(table));
+    return {
+      upsert: (row: Record<string, unknown>) => {
+        writes.push(row);
+        return {
+          select: () => ({ single: async () => ({ data: row, error: null }) }),
+        };
+      },
+    };
   });
   t.mock.method(ElevenLabs, "getInstance", () => {
     throw new Error("Unexpected provider call");
   });
   t.mock.method(FishAudio, "getInstance", () => {
-    throw new Error("Unexpected provider call");
+    assert.equal(allowWrite, true, "denied commands must not call providers");
+    return { ensureVoiceAvailable: async (id: string) => id };
   });
   let selectedModel = "elevenlabs:eleven_v3";
   const replies: string[] = [];
   const interaction = {
     applicationId: "100",
     guildId: "500",
+    user: { id: "600" },
     deferReply: async () => {
       deferred = true;
     },
@@ -167,9 +182,12 @@ test("voice commands deny unavailable benefits before provider calls or setting 
     return command.execute(
       interaction as unknown as Parameters<typeof command.execute>[0],
       {} as Parameters<typeof command.execute>[1],
-      { id: "500", policy: freeGuild, settings: { logging: {} } } as Parameters<
-        typeof command.execute
-      >[2],
+      {
+        id: "500",
+        users: [],
+        policy: freeGuild,
+        settings: { logging: {} },
+      } as unknown as Parameters<typeof command.execute>[2],
     );
   };
   await execute(defaultVoice);
@@ -179,9 +197,44 @@ test("voice commands deny unavailable benefits before provider calls or setting 
   assert.match(replies.at(-1)!, /voice selection/);
   await execute(personalVoice);
   assert.match(replies.at(-1)!, /voice selection/);
+
+  policyName = "basicGuild";
+  for (const command of [defaultVoice, personalVoice]) {
+    selectedModel = "Fish Audio Drama 3";
+    await execute(command);
+    assert.match(
+      replies.at(-1)!,
+      command === defaultVoice ? /not included/ : /needs Higher Voice Modules/,
+    );
+    selectedModel = "not a model";
+    await execute(command);
+    assert.match(replies.at(-1)!, /not supported/);
+  }
+
+  policyName = "plusGuild";
+  for (const command of [defaultVoice, personalVoice]) {
+    selectedModel = "ElevenLabs v4 Turbo";
+    await execute(command);
+    assert.match(
+      replies.at(-1)!,
+      command === defaultVoice ? /not included/ : /needs Higher Voice Modules/,
+    );
+  }
+  allowWrite = true;
+  for (const command of [defaultVoice, personalVoice]) {
+    for (const input of [" Fish Audio Drama 3 ", "FISH:DRAMA-3"]) {
+      selectedModel = input;
+      const previousWrites = writes.length;
+      await execute(command);
+      assert.equal(writes.length, previousWrites + 1);
+      const saved = writes.at(-1)!;
+      assert.equal(saved.tts_model ?? saved.voice_provider, "fish:drama-3");
+      assert.equal(saved.guild_id, "500");
+    }
+  }
 });
 
-test("installer requires explicit age consent and rolls back only channels it creates", async (t) => {
+test("setup requires consent, saves only authorized channel lists and rolls back only created channels", async (t) => {
   const previousEnv = {
     CLIENT_ID: process.env.CLIENT_ID,
     SUPABASE_URL: process.env.SUPABASE_URL,
@@ -250,20 +303,32 @@ test("installer requires explicit age consent and rolls back only channels it cr
 
   const run = async (
     steps: string[],
-    options: { existingUpdates?: boolean; failSave?: boolean } = {},
+    options: {
+      existingUpdates?: boolean;
+      failSave?: boolean;
+      blockedChannel?: string;
+      configure?: boolean;
+      admin?: boolean;
+    } = {},
   ) => {
     failSave = options.failSave ?? false;
     const deleted: string[] = [];
     const created: string[] = [];
-    const channel = (id: string, name: string) => ({
+    const channel = (
+      id: string,
+      name: string,
+      type = ChannelType.GuildText,
+    ) => ({
       id,
       name,
-      type: ChannelType.GuildText,
+      type,
       delete: async () => {
         deleted.push(id);
       },
     });
     const channels = new Collection<string, ReturnType<typeof channel>>();
+    channels.set("text", channel("text", "tts"));
+    channels.set("voice", channel("voice", "General", ChannelType.GuildVoice));
     if (options.existingUpdates)
       channels.set("existing", channel("existing", "lerche-updates"));
     const permissions = {
@@ -280,12 +345,22 @@ test("installer requires explicit age consent and rolls back only channels it cr
       id: "500",
       roles: { cache: new Map() },
       members: {
-        me: { id: "bot", permissions, permissionsIn: () => permissions },
+        me: {
+          id: "bot",
+          permissions,
+          permissionsIn: (target: { id: string }) =>
+            target.id === options.blockedChannel
+              ? { toArray: () => [] }
+              : permissions,
+        },
+        fetch: async () => ({
+          permissions: { has: () => options.admin !== false },
+        }),
       },
       channels: {
-        fetch: async () => {
+        fetch: async (id?: string) => {
           channelReads++;
-          return channels;
+          return id ? channels.get(id) : channels;
         },
         create: async ({ name }: { name: string }) => {
           const result = channel(`new-${created.length}`, name);
@@ -300,9 +375,14 @@ test("installer requires explicit age consent and rolls back only channels it cr
       id: "install",
       guildId: guild.id,
       user: { id: "admin", tag: "admin" },
+      guild,
       reply: async () => {},
-      editReply: async ({ content }: { content: string }) => {
-        replies.push(content);
+      deferReply: async () => {},
+      editReply: async (
+        reply: string | { content?: string; components?: unknown[] },
+      ) => {
+        replies.push(typeof reply === "string" ? reply : (reply.content ?? ""));
+        return interaction.fetchReply();
       },
       fetchReply: async () => ({
         awaitMessageComponent: async ({
@@ -314,11 +394,14 @@ test("installer requires explicit age consent and rolls back only channels it cr
           assert.ok(step, "unexpected additional setup step");
           const [suffix, value] = step.split("=");
           const component = {
-            customId: `tts-install:install:${suffix}`,
+            customId: options.configure
+              ? "tts-channels:install"
+              : `tts-install:install:${suffix}`,
             user: interaction.user,
-            values: [value],
+            values: value?.split(",") ?? [],
             isButton: () => !value,
             isStringSelectMenu: () => Boolean(value),
+            isChannelSelectMenu: () => suffix === "channel",
             deferUpdate: async () => {},
           };
           assert.equal(filter(component), true);
@@ -332,16 +415,26 @@ test("installer requires explicit age consent and rolls back only channels it cr
       settings: {
         logging: {},
         tts: {
+          tts_channel_ids: ["text"],
           updates_channel_id: options.existingUpdates ? "existing" : null,
         },
       },
     };
-    await installer(
-      {} as Parameters<typeof installer>[0],
-      interaction as unknown as Parameters<typeof installer>[1],
-      guild as unknown as Parameters<typeof installer>[2],
-      runtime as unknown as Parameters<typeof installer>[3],
-    );
+    if (options.configure) {
+      await configureChannels.execute(
+        interaction as unknown as Parameters<
+          typeof configureChannels.execute
+        >[0],
+        {} as Parameters<typeof configureChannels.execute>[1],
+        runtime as unknown as Parameters<typeof configureChannels.execute>[2],
+      );
+    } else
+      await installer(
+        {} as Parameters<typeof installer>[0],
+        interaction as unknown as Parameters<typeof installer>[1],
+        guild as unknown as Parameters<typeof installer>[2],
+        runtime as unknown as Parameters<typeof installer>[3],
+      );
     assert.equal(steps.length, 0);
     return { deleted, created, channelReads, replies };
   };
@@ -365,6 +458,63 @@ test("installer requires explicit age consent and rolls back only channels it cr
   assert.equal(writes.at(-1)!.confirmed_18_plus_only, true);
   assert.equal(writes.at(-1)!.updates_channel_id, "new-0");
   assert.match(success.replies.at(-1)!, /Lerche is ready/);
+  assert.deepEqual(
+    writes.at(-1)!.tts_channel_ids,
+    ["text"],
+    "room mode retains listening channels",
+  );
+
+  const multiple = await run([
+    "age:yes",
+    "everyone",
+    "mode=channel",
+    "create-channel=existing",
+    "channel=text,voice",
+    "updates:no",
+    "confirm",
+  ]);
+  assert.deepEqual(writes.at(-1)!.tts_channel_ids, ["text", "voice"]);
+  assert.match(multiple.replies.at(-1)!, /<#text>, <#voice>/);
+  assert.deepEqual(multiple.created, []);
+
+  let previousWrites = writes.length;
+  const invalid = await run(
+    [
+      "age:yes",
+      "everyone",
+      "mode=channel",
+      "create-channel=existing",
+      "channel=text,voice",
+      "channel=text",
+      "updates:no",
+      "cancel",
+    ],
+    { blockedChannel: "voice" },
+  );
+  assert.equal(writes.length, previousWrites);
+  assert.ok(
+    invalid.replies.some((reply) => reply.includes("cannot use <#voice>")),
+  );
+
+  for (const options of [{ blockedChannel: "voice" }, { admin: false }]) {
+    previousWrites = writes.length;
+    await run(["channel=text,voice"], { configure: true, ...options });
+    assert.equal(
+      writes.length,
+      previousWrites,
+      "invalid or unauthorized selection must not save a partial list",
+    );
+  }
+  await run(["channel=text,voice"], { configure: true });
+  assert.deepEqual(writes.at(-1)!.tts_channel_ids, ["text", "voice"]);
+  assert.equal(writes.at(-1)!.room_prefix_enabled, false);
+  assert.equal(writes.at(-1)!.guild_id, "500");
+  await run(["channel=voice"], { configure: true });
+  assert.deepEqual(
+    writes.at(-1)!.tts_channel_ids,
+    ["voice"],
+    "deselected channels are removed",
+  );
 
   const failed = await run(
     [

@@ -9,7 +9,7 @@ export default async function isValidTTS(message: TTSInput): Promise<boolean> {
     (g) => g.id === message.guildId,
   );
   const ttsChannel = guild?.settings.tts.tts_channel_name || "tts";
-  const ttsChannelId = guild?.settings.tts.tts_channel_id;
+  const ttsChannelIds = guild?.settings.tts.tts_channel_ids;
   const roomPrefixEnabled = guild?.settings.tts.room_prefix_enabled ?? false;
 
   if (message.pinned) return false;
@@ -18,8 +18,8 @@ export default async function isValidTTS(message: TTSInput): Promise<boolean> {
   if (roomPrefixEnabled) {
     if (!message.commandInteraction) return false;
   } else if (
-    ttsChannelId
-      ? message.channel.id !== ttsChannelId
+    ttsChannelIds
+      ? !ttsChannelIds.includes(message.channel.id)
       : message.channel.name !== ttsChannel
   ) {
     return false;
