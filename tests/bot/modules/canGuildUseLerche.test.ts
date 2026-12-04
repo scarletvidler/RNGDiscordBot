@@ -136,8 +136,16 @@ test("guild votes unlock all members for the policy interval and survive a reloa
     assert.equal(await ensureVotingAccess(message, guild), true);
   }
   guild.policy = freeGuild;
-  process.env.DEV_MODE = "true";
-  assert.equal(await ensureVotingAccess(message, guild), true);
+  const checksBeforeDevelopmentMode = checks;
+  for (const value of ["true", "TRUE", " True "]) {
+    process.env.DEV_MODE = value;
+    assert.equal(await ensureVotingAccess(message, guild), true);
+  }
+  assert.equal(checks, checksBeforeDevelopmentMode);
+  for (const value of ["false", "FALSE", "", "yes"]) {
+    process.env.DEV_MODE = value;
+    assert.equal(await ensureVotingAccess(message, guild), false);
+  }
   process.env.DEV_MODE = "false";
   fail = true;
   assert.equal(await ensureVotingAccess(message, guild), false);

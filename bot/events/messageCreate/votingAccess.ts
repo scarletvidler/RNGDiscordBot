@@ -10,7 +10,7 @@ export async function ensureVotingAccess(
   message: TTSInput,
   guild: DBGuildWithSettings,
 ): Promise<boolean> {
-  if (process.env.DEV_MODE === "true") return true;
+  if (process.env.DEV_MODE?.trim().toLowerCase() === "true") return true;
 
   try {
     if (await canUseTtsAfterVoteCheck(message, guild)) return true;

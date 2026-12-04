@@ -143,7 +143,8 @@ hour as a reconciliation update.
 One member’s verified vote unlocks the whole server for 24 hours on Free, or
 72 hours on Lite and Starter. Basic and Plus do not require voting. The voter
 should send a TTS message after voting so Lerche can verify and save it. Only `DEV_MODE=true`
-skips voting for local development; an unset value does not disable the check.
+skips voting for development, including beta. Capitalisation and surrounding spaces
+are ignored; an unset or false value does not disable the check.
 Production also needs `TOPGG_TOKEN` to verify votes.
 
 ## Project Shape
