@@ -14,7 +14,7 @@ import {
   DBUpsertGuildTTSSettings,
   syncGuildTTSSettingsWithDB,
 } from "../../supabase/models/guilds.ts";
-import { getDefaultVoiceId } from "../config/defaults.ts";
+import { DEFAULTS, getDefaultVoiceId, isPresetVoice } from "../config/defaults.ts";
 import { autocompleteVoiceModels } from "../modules/autocompleteVoiceModels.ts";
 
 const command: BotCommand = {
@@ -59,19 +59,19 @@ const command: BotCommand = {
       );
       return;
     }
+    let voiceId = interaction.options.getString("voice-id")?.trim() || getDefaultVoiceId(selectedModel);
     if (
-      interaction.options.getString("voice-id")?.trim() &&
+      !isPresetVoice(selectedModel, voiceId) &&
       !can(guild, selectVoice)
     ) {
       await interaction.editReply(
-        "This server needs voice selection to choose a custom voice.",
+        VOICE_MODULES[selectedModel].provider === "elevenlabs"
+          ? `Use the default female voice or enter \`${DEFAULTS.maleElevenLabsVoiceId}\` for the male voice. Other IDs require custom voice selection.`
+          : "This server needs voice selection to choose a custom voice.",
       );
       return;
     }
 
-    let voiceId =
-      interaction.options.getString("voice-id") ??
-      getDefaultVoiceId(selectedModel);
     try {
       voiceId =
         VOICE_MODULES[selectedModel].provider === "fish"

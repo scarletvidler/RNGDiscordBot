@@ -28,7 +28,7 @@ import {
   refreshGuildState,
   invalidateGuildRuntimeState,
 } from "./refreshGuildState.ts";
-import { DEFAULTS, getDefaultVoiceId } from "../config/defaults.ts";
+import { DEFAULTS, getDefaultVoiceId, isPresetVoice } from "../config/defaults.ts";
 import {
   DBUpsertGuildTTSSettings,
   syncGuildTTSSettingsWithDB,
@@ -123,11 +123,16 @@ export async function installer(
         );
     }
     const model = await askForModel(interaction, message, id, extendedGuild);
-    const requestedVoiceId = can(extendedGuild, selectVoice)
-      ? await askForVoice(interaction, message, model, id)
-      : getDefaultVoiceId(model);
+    let requestedVoiceId = getDefaultVoiceId(model);
+    if (can(extendedGuild, selectVoice)) {
+      requestedVoiceId = await askForVoice(interaction, message, model, id);
+    } else if (VOICE_MODULES[model].provider === "elevenlabs" && await askYesNo(
+      interaction, message, `${id}:preset`, "Choose the server’s default voice.", "Male", "Female",
+    )) {
+      requestedVoiceId = DEFAULTS.maleElevenLabsVoiceId;
+    }
     const voiceId =
-      requestedVoiceId === getDefaultVoiceId(model)
+      isPresetVoice(model, requestedVoiceId)
         ? requestedVoiceId
         : await validateVoice(model, requestedVoiceId);
     const updatesSummary = wantsUpdates
@@ -157,7 +162,7 @@ export async function installer(
     await refreshGuildState(extendedGuild);
     if (
       !can(extendedGuild, useModule(model)) ||
-      (voiceId !== getDefaultVoiceId(model) && !can(extendedGuild, selectVoice))
+      (!isPresetVoice(model, voiceId) && !can(extendedGuild, selectVoice))
     ) {
       throw new Error(
         "Your server’s package changed during setup. Please run `/tts-install` again to choose an available voice.",

@@ -59,6 +59,21 @@ test("standard access removes direction tags while keeping spoken words", () => 
   assert.equal(stripEmotionTags("Ordinary words."), "Ordinary words.");
 });
 
+test("Free and Lite play the server's male preset even with a saved personal voice", () => {
+  const settings = {
+    tts_model: DEFAULTS.defaultModel,
+    default_voice_id: DEFAULTS.maleElevenLabsVoiceId,
+  };
+  const personal = { voice_id: "custom", voice_provider: DEFAULTS.defaultModel } as DBVoiceUser;
+  for (const policy of [freeGuild, liteGuild]) {
+    assert.equal(getSpeechOptions(settings, personal, { policy }).voiceId, settings.default_voice_id);
+  }
+  assert.equal(
+    getSpeechOptions({ ...settings, tts_model: "fish:s2.1-pro" }, null, { policy: liteGuild }).voiceId,
+    DEFAULTS.voiceIds.fish,
+  );
+});
+
 test("expired access ignores stored custom voices and high models without changing settings", () => {
   const settings = {
     tts_model: "fish:s2.1-pro",

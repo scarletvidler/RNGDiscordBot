@@ -3,7 +3,7 @@ import type {
   DBVoiceRole,
   DBVoiceUser,
 } from "../../../supabase/models/voice.ts";
-import { DEFAULTS, getDefaultVoiceId } from "../../config/defaults.ts";
+import { DEFAULTS, getDefaultVoiceId, isPresetVoice } from "../../config/defaults.ts";
 import {
   can,
   selectVoice,
@@ -53,6 +53,8 @@ export function getSpeechOptions(
     configuredProvider === VOICE_MODULES[model].provider
   ) {
     voiceId = voice?.voice_id || settings.default_voice_id || voiceId;
+  } else if (configuredProvider === VOICE_MODULES[model].provider && settings.default_voice_id && isPresetVoice(model, settings.default_voice_id)) {
+    voiceId = settings.default_voice_id;
   }
   return { model, voiceId };
 }
