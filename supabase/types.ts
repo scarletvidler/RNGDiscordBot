@@ -498,6 +498,10 @@ export type Database = {
         Args: { app: string; guild: string; actor: string; operation: string; settings: Json }
         Returns: Json
       }
+      monetization_revoke_manual_plan: {
+        Args: { app: string; guild: string }
+        Returns: undefined
+      }
       monetization_grant_lifetime_features: {
         Args: { app: string; guild: string; actor: string }
         Returns: Json
