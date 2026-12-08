@@ -6,9 +6,9 @@ Admins can set the default model and voice ID with:
 
 `/config-default-voice model: <model> voice-id: <voice ID>`
 
-The voice ID is optional. If omitted, Lerche uses the configured default voice for the selected provider.
+The voice ID is optional. If omitted, Lerche uses the configured default voice for the selected provider. Start typing a voice name or ID in the voice option to see the available presets for that provider.
 
-On Free and Lite, omit the ElevenLabs voice ID for Lerche’s usual female voice, or enter `2gPFXx8pN3Avh27Dw5Ma` for the male voice. The installer also offers these two choices. Lite uses the provider default when you select Fish.
+Every package can choose from three male and three female preset voices for Fish and ElevenLabs. Custom voice IDs still require a package that includes custom voice selection. The default voice for both providers is female.
 
 On packages with custom voice selection, each user can set their own model and voice ID with:
 

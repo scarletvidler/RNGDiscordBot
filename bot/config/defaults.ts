@@ -1,4 +1,9 @@
 import { VOICE_MODULES, type IAM_Voice_Module_Id } from "../iam/objects.ts";
+import { createRequire } from "node:module";
+const voicePresets = createRequire(import.meta.url)("./voice-presets.json") as {
+  fish: { female: { name: string; id: string }[]; male: { name: string; id: string }[] };
+  elevenlabs: { female: { name: string; id: string }[]; male: { name: string; id: string }[] };
+};
 export const DEFAULTS = {
   ownerId: "122548971737579520",
   ttsChannelName: "lerche-tts",
@@ -16,6 +21,10 @@ export function getDefaultVoiceId(model: IAM_Voice_Module_Id): string {
 }
 
 export function isPresetVoice(model: IAM_Voice_Module_Id, voiceId: string): boolean {
-  return voiceId === getDefaultVoiceId(model) ||
-    (VOICE_MODULES[model].provider === "elevenlabs" && voiceId === DEFAULTS.maleElevenLabsVoiceId);
+  return getPresetVoices(model).some(({ id }) => id === voiceId);
+}
+
+export function getPresetVoices(model: IAM_Voice_Module_Id) {
+  const preset = voicePresets[VOICE_MODULES[model].provider];
+  return [...preset.female, ...preset.male];
 }

@@ -33,7 +33,8 @@ const command: BotCommand = {
       option
         .setName("voice-id")
         .setDescription("Voice ID; omit this to use Lerche's provider default.")
-        .setRequired(false),
+        .setRequired(false)
+        .setAutocomplete(true),
     ),
   requirements: {
     userPermissions: ["Administrator"],

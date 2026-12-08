@@ -28,7 +28,7 @@ import {
   refreshGuildState,
   invalidateGuildRuntimeState,
 } from "./refreshGuildState.ts";
-import { DEFAULTS, getDefaultVoiceId, isPresetVoice } from "../config/defaults.ts";
+import { DEFAULTS, getDefaultVoiceId, getPresetVoices, isPresetVoice } from "../config/defaults.ts";
 import {
   DBUpsertGuildTTSSettings,
   syncGuildTTSSettingsWithDB,
@@ -126,10 +126,8 @@ export async function installer(
     let requestedVoiceId = getDefaultVoiceId(model);
     if (can(extendedGuild, selectVoice)) {
       requestedVoiceId = await askForVoice(interaction, message, model, id);
-    } else if (VOICE_MODULES[model].provider === "elevenlabs" && await askYesNo(
-      interaction, message, `${id}:preset`, "Choose the server’s default voice.", "Male", "Female",
-    )) {
-      requestedVoiceId = DEFAULTS.maleElevenLabsVoiceId;
+    } else {
+      requestedVoiceId = await askForPresetVoice(interaction, message, model, id);
     }
     const voiceId =
       isPresetVoice(model, requestedVoiceId)
@@ -293,6 +291,33 @@ export async function installer(
   } finally {
     activeInstallers.delete(guild.id);
   }
+}
+
+async function askForPresetVoice(
+  interaction: ChatInputCommandInteraction,
+  message: InstallerMessage,
+  model: IAM_Voice_Module_Id,
+  id: string,
+): Promise<string> {
+  const select = new StringSelectMenuBuilder()
+    .setCustomId(`${id}:preset-voice`)
+    .setPlaceholder("Choose a preset voice")
+    .addOptions(getPresetVoices(model).map(({ name, id: voiceId }) => ({
+      label: name,
+      value: voiceId,
+      description: voiceId === getDefaultVoiceId(model) ? "Female default" : "Included preset",
+    })));
+  await interaction.editReply({
+    content: `Choose a preset voice for **${VOICE_MODULES[model].name}**.`,
+    components: [new ActionRowBuilder<StringSelectMenuBuilder>().addComponents(select)],
+  });
+  const choice = await message.awaitMessageComponent({
+    filter: (component) => component.user.id === interaction.user.id && component.customId === `${id}:preset-voice`,
+    time: INSTALLER_TIMEOUT,
+  });
+  if (!choice.isStringSelectMenu()) throw new InstallerCancelled("Invalid voice selection; setup cancelled.");
+  await choice.deferUpdate();
+  return choice.values[0];
 }
 
 async function askYesNo(
