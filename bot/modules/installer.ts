@@ -269,10 +269,17 @@ export async function installer(
     const channelText = roomPrefixEnabled
       ? "`/t` room mode"
       : selectedChannels.map((channel) => `<#${channel.id}>`).join(", ");
-    await interaction.editReply({
-      content: `Lerche is ready. **18+ only confirmed.** TTS is available to ${formatRole(guild, listenRoleId)} using ${channelText}, with **${VOICE_MODULES[model].name}**.${wantsUpdates ? ` Updates channel: <#${updatesChannel!.id}>.` : ""}`,
-      components: [],
-    });
+    const readyMessage = `Lerche is ready. **18+ only confirmed.** TTS is available to ${formatRole(guild, listenRoleId)} using ${channelText}, with **${VOICE_MODULES[model].name}**.${wantsUpdates ? ` Updates channel: <#${updatesChannel!.id}>.` : ""}`;
+    const channel = interaction.channel;
+    if (channel?.isSendable()) {
+      await channel.send(readyMessage);
+      await interaction.editReply({
+        content: "Setup is complete. The server announcement is posted in this channel.",
+        components: [],
+      });
+    } else {
+      await interaction.editReply({ content: readyMessage, components: [] });
+    }
   } catch (error) {
     const timedOut =
       error instanceof Error &&
