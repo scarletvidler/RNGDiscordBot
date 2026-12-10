@@ -22,7 +22,7 @@ Lite and Starter have no emotion tags. Free, Lite, and Starter use Lerche’s de
 
 On Free, Lite, and Starter, just one member needs to vote for the whole server. After voting, that member should send a TTS message or run `/t` in the server so Lerche can verify it. Everyone then has access until 24 hours (Free) or 72 hours (Lite/Starter) after that vote. The unlock survives a bot restart. Voting does not add tokens.
 
-Billing months follow your subscription date. Administrators can check tokens with `/info-token-count`.
+Billing months follow your subscription date. Administrators can check the server’s current plan and remaining tokens with `/info-token-count`.
 
 ## How Basic and Plus rollover works
 

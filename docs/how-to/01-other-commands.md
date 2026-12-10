@@ -10,7 +10,7 @@ Shows the current Lerche version.
 
 `/info-token-count`
 
-Shows an admin the server's remaining TTS token balance.
+Shows an admin the server's current plan and remaining TTS token balance.
 
 If Lerche does not respond to a TTS message, check:
 
