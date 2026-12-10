@@ -8,7 +8,12 @@ export async function executeCommandSafely(
   client: ExtendedClient,
 ): Promise<void> {
   try {
-    if (!(await canGuildUseLerche(interaction))) return;
+    // Privacy information must remain available even when service access is blocked.
+    if (
+      interaction.commandName !== "privacy" &&
+      !(await canGuildUseLerche(interaction))
+    )
+      return;
     const guild = client.installedGuilds.find(
       (g) => g.id === interaction.guildId,
     )!;

@@ -28,7 +28,12 @@ import {
   refreshGuildState,
   invalidateGuildRuntimeState,
 } from "./refreshGuildState.ts";
-import { DEFAULTS, getDefaultVoiceId, getPresetVoices, isPresetVoice } from "../config/defaults.ts";
+import {
+  DEFAULTS,
+  getDefaultVoiceId,
+  getPresetVoices,
+  isPresetVoice,
+} from "../config/defaults.ts";
 import {
   DBUpsertGuildTTSSettings,
   syncGuildTTSSettingsWithDB,
@@ -37,6 +42,7 @@ import {
 import ElevenLabs from "./ElevenLabs.ts";
 import FishAudio from "./FishAudio.ts";
 import { canLerchePerformAction, PermissionName } from "./permissions/index.ts";
+import { PRIVACY_NOTICE, PRIVACY_POLICY_URL } from "./privacy.ts";
 
 const activeInstallers = new Set<string>();
 
@@ -127,12 +133,16 @@ export async function installer(
     if (can(extendedGuild, selectVoice)) {
       requestedVoiceId = await askForVoice(interaction, message, model, id);
     } else {
-      requestedVoiceId = await askForPresetVoice(interaction, message, model, id);
+      requestedVoiceId = await askForPresetVoice(
+        interaction,
+        message,
+        model,
+        id,
+      );
     }
-    const voiceId =
-      isPresetVoice(model, requestedVoiceId)
-        ? requestedVoiceId
-        : await validateVoice(model, requestedVoiceId);
+    const voiceId = isPresetVoice(model, requestedVoiceId)
+      ? requestedVoiceId
+      : await validateVoice(model, requestedVoiceId);
     const updatesSummary = wantsUpdates
       ? updatesChannel
         ? `<#${updatesChannel.id}>`
@@ -269,12 +279,13 @@ export async function installer(
     const channelText = roomPrefixEnabled
       ? "`/t` room mode"
       : selectedChannels.map((channel) => `<#${channel.id}>`).join(", ");
-    const readyMessage = `Lerche is ready. **18+ only confirmed.** TTS is available to ${formatRole(guild, listenRoleId)} using ${channelText}, with **${VOICE_MODULES[model].name}**.${wantsUpdates ? ` Updates channel: <#${updatesChannel!.id}>.` : ""}`;
+    const readyMessage = `Lerche is ready. **18+ only confirmed.** TTS is available to ${formatRole(guild, listenRoleId)} using ${channelText}, with **${VOICE_MODULES[model].name}**.${wantsUpdates ? ` Updates channel: <#${updatesChannel!.id}>.` : ""}\n\n${PRIVACY_NOTICE}`;
     const channel = interaction.channel;
     if (channel?.isSendable()) {
       await channel.send(readyMessage);
       await interaction.editReply({
-        content: "Setup is complete. The server announcement is posted in this channel.",
+        content:
+          "Setup is complete. The server announcement is posted in this channel.",
         components: [],
       });
     } else {
@@ -309,20 +320,30 @@ async function askForPresetVoice(
   const select = new StringSelectMenuBuilder()
     .setCustomId(`${id}:preset-voice`)
     .setPlaceholder("Choose a preset voice")
-    .addOptions(getPresetVoices(model).map(({ name, id: voiceId }) => ({
-      label: name,
-      value: voiceId,
-      description: voiceId === getDefaultVoiceId(model) ? "Female default" : "Included preset",
-    })));
+    .addOptions(
+      getPresetVoices(model).map(({ name, id: voiceId }) => ({
+        label: name,
+        value: voiceId,
+        description:
+          voiceId === getDefaultVoiceId(model)
+            ? "Female default"
+            : "Included preset",
+      })),
+    );
   await interaction.editReply({
     content: `Choose a preset voice for **${VOICE_MODULES[model].name}**.`,
-    components: [new ActionRowBuilder<StringSelectMenuBuilder>().addComponents(select)],
+    components: [
+      new ActionRowBuilder<StringSelectMenuBuilder>().addComponents(select),
+    ],
   });
   const choice = await message.awaitMessageComponent({
-    filter: (component) => component.user.id === interaction.user.id && component.customId === `${id}:preset-voice`,
+    filter: (component) =>
+      component.user.id === interaction.user.id &&
+      component.customId === `${id}:preset-voice`,
     time: INSTALLER_TIMEOUT,
   });
-  if (!choice.isStringSelectMenu()) throw new InstallerCancelled("Invalid voice selection; setup cancelled.");
+  if (!choice.isStringSelectMenu())
+    throw new InstallerCancelled("Invalid voice selection; setup cancelled.");
   await choice.deferUpdate();
   return choice.values[0];
 }
@@ -738,6 +759,8 @@ async function askForConfirmation(
       `Mode/channels: ${mode}`,
       `Default model: **${VOICE_MODULES[model].name}**`,
       `Default voice ID: \`${voiceId}\``,
+      PRIVACY_NOTICE,
+      `Privacy policy: ${PRIVACY_POLICY_URL}`,
     ].join("\n"),
     components: [
       new ActionRowBuilder<ButtonBuilder>().addComponents(confirm, cancel),

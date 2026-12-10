@@ -10,6 +10,7 @@ const helpCommand: BotCommand = {
     const helpMessage = `
 **Hi! I'm Lerche, a Discord bot that can read messages aloud in voice channels.**
 - You can join my how-to-use server here: https://discord.gg/XMznfREnuH
+- Use \`/privacy\` for data handling, the privacy policy, and deletion requests.
 - Thank you for using me! If you have any questions or need assistance, feel free ask for help on that server.
 `;
     await interaction.editReply(helpMessage);
