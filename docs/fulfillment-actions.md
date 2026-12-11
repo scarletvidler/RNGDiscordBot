@@ -111,7 +111,7 @@ Configure a monthly guild subscription with `mode: "while_active"`,
 }
 ```
 
-Lite uses `policy_name: "liteGuild"`, quantity 4,000, `features: ["higher_voice_modules"]`, and `rollover_months: 0`. Its IAM policy permits Flash and Fish S2.1 Pro with default voices, no emotions, and a 300-character limit.
+Lite costs USD 2 per month and uses `policy_name: "liteGuild"`, quantity 8,000, `features: ["higher_voice_modules"]`, and `rollover_months: 0`. Its IAM policy permits Flash and Fish S2.1 Pro with default voices, no emotions, and a 300-character limit.
 
 Use that object as `grant_settings` and `{}` as `remove_settings`. Starter and
 Basic use `policy_name: "starterGuild"` and `"basicGuild"` respectively,

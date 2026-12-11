@@ -7,7 +7,7 @@ Plans share benefits with everyone in the server. Check Lerche's Discord store f
 | Plan    | Monthly price | Tokens                      | Characters per message | One member’s vote unlocks the server for |
 | ------- | ------------: | --------------------------- | ---------------------- | ---------------------------------------- |
 | Free    |          Free | 6,000 once for a new server | 300                    | 24 hours                                 |
-| Lite    |            $1 | 4,000 per billing month     | 300                    | 72 hours                                 |
+| Lite    |            $2 | 8,000 per billing month     | 300                    | 72 hours                                 |
 | Starter |            $5 | 20,000 per billing month    | No Lerche cap          | 72 hours                                 |
 | Basic   |           $10 | 50,000 per billing month    | No Lerche cap          | No vote required                         |
 | Plus    |           $20 | 100,000 per billing month   | No Lerche cap          | No vote required                         |

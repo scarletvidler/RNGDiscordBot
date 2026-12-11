@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { readFile } from "node:fs/promises";
 import { PGlite } from "@electric-sql/pglite";
+import { subscriptionPlans } from "../../supabase/subscriptionPlans.ts";
 
 test("monthly plans, rollover and guild top-ups preserve token accounting", async (t) => {
   const db = new PGlite();
@@ -64,11 +65,13 @@ test("monthly plans, rollover and guild top-ups preserve token accounting", asyn
   const release = (guild: string, id: string) =>
     rpc("monetization_release_guild_tokens", [guild, id]);
   async function fixture({
+    quantity = 15000,
     rollover = 0,
     topup = false,
     existingGuild,
     policyName,
   }: {
+    quantity?: number;
     rollover?: number;
     topup?: boolean;
     existingGuild?: string;
@@ -103,7 +106,7 @@ test("monthly plans, rollover and guild top-ups preserve token accounting", asyn
         grant_settings: topup
           ? { quantity: 1000, redeem_to_guild: true }
           : {
-              quantity: 15000,
+              quantity,
               rollover_months: rollover,
               features: ["emotion_tags"],
               ...(policyName ? { policy_name: policyName } : {}),
@@ -1070,6 +1073,88 @@ test("monthly plans, rollover and guild top-ups preserve token accounting", asyn
         ).policy_name,
         "liteGuild",
       );
+    },
+  );
+
+  await t.test(
+    "Lite allowance increases only on new grants and renewals without duplicating tokens",
+    async () => {
+      const lite = await fixture({ policyName: "liteGuild", quantity: 4000 });
+      const starter = await fixture({ policyName: "starterGuild" });
+      await lite.grant();
+      await reserve(lite.guild, "lite-before-increase", 500);
+      await settle(lite.guild, "lite-before-increase", 500);
+      const before = await state(lite.guild);
+      const settings = async (sku: string) =>
+        (
+          await sql(
+            "select grant_settings from monetization.sku_features where sku_id=$1",
+            [sku],
+          )
+        )[0].grant_settings;
+      const originalLite = await settings(lite.sku);
+      const originalStarter = await settings(starter.sku);
+      const migration = await readFile(
+        new URL(
+          "../../supabase/migrations/20261211000000_lite_allowance.sql",
+          import.meta.url,
+        ),
+        "utf8",
+      );
+      await db.exec(migration);
+      await db.exec(migration);
+      assert.deepEqual(await settings(lite.sku), {
+        ...originalLite,
+        quantity: 8000,
+      });
+      assert.deepEqual(await settings(starter.sku), originalStarter);
+      await lite.grant();
+      assert.deepEqual(await state(lite.guild), before);
+      assert.equal(before.token_balance, 3500);
+      let delivery = await rpc("monetization_get_purchase_fulfillment", [
+        app,
+        lite.entitlement,
+      ]);
+      assert.equal(delivery.action_snapshot.grant_settings.quantity, 4000);
+      assert.equal(delivery.grant_result.quantity, 4000);
+
+      await sql(
+        "update monetization.guild_token_grants set period_end=now()-interval '1 second',expires_at=now()-interval '1 second' where entitlement_id=$1",
+        [lite.entitlement],
+      );
+      await sql(
+        "update monetization.discord_purchases set current_period_start=now(),current_period_end=now()+interval '1 month' where id=$1",
+        [lite.subscription],
+      );
+      await lite.grant();
+      await lite.grant();
+      assert.equal((await state(lite.guild)).token_balance, 8000);
+      assert.deepEqual(
+        (
+          await sql(
+            "select quantity from monetization.guild_token_grants where entitlement_id=$1 order by period_start",
+            [lite.entitlement],
+          )
+        ).map((grant) => grant.quantity),
+        [4000, 8000],
+      );
+      delivery = await rpc("monetization_get_purchase_fulfillment", [
+        app,
+        lite.entitlement,
+      ]);
+      assert.equal(delivery.action_snapshot.grant_settings.quantity, 4000);
+      assert.equal(delivery.grant_result.quantity, 8000);
+
+      const guild = String(++sequence);
+      await sql("insert into public.guilds(id) values($1)", [guild]);
+      await rpc("monetization_grant_manual_plan", [
+        app,
+        guild,
+        "999",
+        String(++sequence),
+        { ...subscriptionPlans.liteGuild, policy_name: "liteGuild" },
+      ]);
+      assert.equal((await state(guild)).token_balance, 8000);
     },
   );
 

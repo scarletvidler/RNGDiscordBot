@@ -1,6 +1,6 @@
 export const subscriptionPlans = {
   liteGuild: {
-    quantity: 4_000,
+    quantity: 8_000,
     rollover_months: 0,
     features: ["higher_voice_modules"],
   },
