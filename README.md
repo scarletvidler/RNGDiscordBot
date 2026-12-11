@@ -140,8 +140,8 @@ current Top.gg API token for Lerche so the bot can report its live server and
 shard counts when it starts, when it joins or leaves a server, and once per
 hour as a reconciliation update.
 
-One member’s verified vote unlocks the whole server for 24 hours on Free, or
-72 hours on Lite and Starter. Basic and Plus do not require voting. The voter
+One member’s verified vote unlocks the whole server for 24 hours on Free and Lite, or
+48 hours on Starter. Basic and Plus do not require voting. The voter
 should send a TTS message after voting so Lerche can verify and save it. Only `DEV_MODE=true`
 skips voting for development, including beta. Capitalisation and surrounding spaces
 are ignored; an unset or false value does not disable the check.

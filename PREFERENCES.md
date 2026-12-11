@@ -54,7 +54,7 @@ Entry format:
 
 - [confirmed] Attach the resolved policy directly to DBGuildWithSettings on loading and changes. Commands and playback should read can(guild, check) directly; use the existing shared guild refresh for expiry, without a separate IAM guild cache, PlanAccess wrapper, or derived permission flags. Scope: guild feature access; supersedes the earlier featureCheck and separate policy-cache designs. Source: user rejected guildPolicy/planAccess indirection and approved attaching the policy to the loaded guild object. Updated: 2026-11-29.
 
-- [confirmed] One member’s verified vote unlocks the whole guild for 24 hours on Free and 72 hours on Lite/Starter. Basic and Plus require no voting. Scope: TTS access; supersedes weekly per-user voting and blanket paid-plan exemption. Source: user explicitly selected server-wide voting intervals. Updated: 2026-12-02.
+- [confirmed] One member’s verified vote unlocks the whole guild for 24 hours on Free/Lite and 48 hours on Starter. Basic and Plus require no voting. Scope: TTS access; supersedes the previous 72-hour Lite/Starter intervals, weekly per-user voting and blanket paid-plan exemption. Source: user explicitly changed Lite to daily voting and Starter to every two days. Updated: 2026-12-11.
 
 ## Marketing
 

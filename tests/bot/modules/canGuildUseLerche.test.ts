@@ -29,6 +29,8 @@ import { getTopGgApi } from "../../../bot/modules/topGg.ts";
 import isValidTTS from "../../../bot/modules/tts/isValidTTS.ts";
 
 test("guild votes unlock all members for the policy interval and survive a reload", async (t) => {
+  const now = Date.now();
+  t.mock.method(Date, "now", () => now);
   const env = {
     DEV_MODE: process.env.DEV_MODE,
     TOPGG_TOKEN: process.env.TOPGG_TOKEN,
@@ -106,7 +108,7 @@ test("guild votes unlock all members for the policy interval and survive a reloa
   } as ExtendedClient["installedGuilds"][number];
   assert.equal(await ensureVotingAccess(message, guild), false);
   assert.match(JSON.stringify(replies.at(-1)), /24 hours/);
-  vote = { votedAt: new Date() };
+  vote = { votedAt: new Date(now) };
   assert.equal(await ensureVotingAccess(message, guild), true);
   assert.equal(writes, 1);
   const before = checks;
@@ -125,13 +127,17 @@ test("guild votes unlock all members for the policy interval and survive a reloa
   );
   votes.set("500", new Date(Date.now() - 25 * 3600000).toISOString());
   assert.equal(await ensureVotingAccess(message, guild), false);
-  for (const policy of [liteGuild, starterGuild]) {
+  for (const [policy, hours] of [
+    [liteGuild, 24],
+    [starterGuild, 48],
+  ] as const) {
     guild.policy = policy;
+    votes.set("500", new Date(now - hours * 3600000 + 1).toISOString());
     assert.equal(await ensureVotingAccess(message, guild), true);
+    votes.set("500", new Date(now - hours * 3600000).toISOString());
+    assert.equal(await ensureVotingAccess(message, guild), false);
+    assert.match(JSON.stringify(replies.at(-1)), new RegExp(`${hours} hours`));
   }
-  votes.set("500", new Date(Date.now() - 73 * 3600000).toISOString());
-  assert.equal(await ensureVotingAccess(message, guild), false);
-  assert.match(JSON.stringify(replies.at(-1)), /72 hours/);
   for (const policy of [basicGuild, plusGuild]) {
     guild.policy = policy;
     assert.equal(await ensureVotingAccess(message, guild), true);

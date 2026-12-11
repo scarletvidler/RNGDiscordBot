@@ -17,7 +17,7 @@ export const freeGuild: IAM_Guild_Policy = [
 export const liteGuild: IAM_Guild_Policy = [
   allow(modules, "elevenlabs:eleven_flash_v2_5", "fish:s2.1-pro"),
   limit(maxCharacters, 300),
-  limit(voteIntervalHours, 72),
+  limit(voteIntervalHours, 24),
 ];
 
 export const starterGuild: IAM_Guild_Policy = [
@@ -28,7 +28,7 @@ export const starterGuild: IAM_Guild_Policy = [
     "elevenlabs:eleven_v3",
   ),
   limit(maxCharacters, null),
-  limit(voteIntervalHours, 72),
+  limit(voteIntervalHours, 48),
 ];
 export const basicGuild: IAM_Guild_Policy = [
   allow(
