@@ -42,7 +42,7 @@ const command: BotCommand = {
     const text = interaction.options.getString("text", true);
 
     // Lerche should type the users
-    await interaction.channel.send({
+    await interaction.editReply({
       content: `@${interaction.user.username} said: ${text}`,
     });
 
