@@ -14,7 +14,7 @@ const command: BotCommand = {
     ),
   async execute(interaction, client, guild) {
     if (!interaction.inCachedGuild() || !interaction.channel) return;
-    await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+    await interaction.deferReply();
     if (!guild.settings.tts.setup_completed_at) {
       await interaction.editReply("Ask an admin to run `/tts-install` first.");
       return;
