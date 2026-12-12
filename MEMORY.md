@@ -14,6 +14,7 @@ Preferences belong in [PREFERENCES.md](PREFERENCES.md). Detailed discussions bel
 | guild-list-pagination        | discord      | [Guild list pagination](memory/discord/guild-list-pagination.md)       | done        | Local checks passed; live Discord pagination not exercised                                | 2026-11-08 |
 | guild-installer              | discord      | [Guild installer](memory/discord/installer.md)                         | in-progress | Administrator attestation and optional updates channel local; live validation remains     | 2026-12-02 |
 | guild-abac                   | permissions  | [Guild ABAC permissions](memory/permissions/guild-abac.md)             | in-progress | Lifetime features and guild voting local; remote rollout and live validation remain       | 2026-12-02 |
+| message-content-review       | privacy      | [Message Content review](memory/privacy/message-content-review.md)     | in-progress | Review preparation local; provider, legacy-copy cleanup and deployment gates remain       | 2026-12-10 |
 
 Pub/sub was supplied as an example of the memory workflow, not as an approved project task.
 

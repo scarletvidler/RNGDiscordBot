@@ -13,7 +13,6 @@ export default function validateMessageContent(message: TTSInput): string {
     });
 
     message.mentions.users.forEach((user) => {
-      console.log(user.globalName?.match(/^[\x00-\x7F]+$/));
       const name = getCleanName(user);
       content = content.replace(`<@${user.id}>`, name);
     });
@@ -21,16 +20,12 @@ export default function validateMessageContent(message: TTSInput): string {
     const urlRegex = /(https?:\/\/[^\s]+)/g;
     content = content.replace(urlRegex, (match) => {
       const url = new URL(match);
-      console.log(
-        `Cleaned Display Name: ${getCleanDisplayName(message.member ?? message.author.username)}`,
-      );
       return `A link to $${url.hostname} was sent by ${getCleanDisplayName(message.member ?? message.author.username)}`;
     });
 
     return content;
-  } catch (error) {
-    const err = error as Error;
-    console.error("Error processing message content:", err);
-    return `Sorry, I couldn't process that message. Here is why: ${err.message}`;
+  } catch {
+    // Parsing errors may include message text; never log or repeat them.
+    throw new Error("Could not process this message.");
   }
 }

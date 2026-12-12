@@ -1,7 +1,5 @@
 import type { Message, GuildTextBasedChannel } from "discord.js";
 import type { ExtendedClient, TTSInput } from "../../types.ts";
-import { insertGuildChatLog } from "../../../supabase/models/chatLogs.ts";
-import { upsertGuildMember } from "../../../supabase/models/users.ts";
 import {
   DBGuildWithSettings,
   DBupdateGuild,
@@ -164,7 +162,7 @@ export class TTSInstance {
           prepared,
         );
         if (!generated) return;
-        const { audio, playedMessage } = generated.speech;
+        const { audio } = generated.speech;
         const previousTotalUsage =
           this.guild.settings.logging.token_total_usage;
         applyGuildTokenState(this.guild, generated.state);
@@ -184,8 +182,6 @@ export class TTSInstance {
 https://top.gg/bot/1511773768438251660#reviews`,
           );
         }
-        this.logMessageDetails(playedMessage);
-        await this.logMessageToSupabase(playedMessage);
         await this.sendUsageUpdate(previousTotalUsage, generated.state);
       } else {
         console.warn("User is not in a voice channel. Cannot play TTS.");
@@ -236,23 +232,12 @@ https://top.gg/bot/1511773768438251660#reviews`,
     // if not found, check the user's roles for voice
     const userId = this.message.author.id;
 
-    console.log(
-      `Checking voice data for user ${userId} in guild ${this.guild.id}`,
-    );
-
     const cachedUser = this.guild.users.find((user) => user.id === userId);
     if (cachedUser?.voiceLoaded || cachedUser?.voice) {
-      console.log(
-        `Found cached voice data for user ${userId} in guild ${this.guild.id}`,
-      );
       this.voice = cachedUser.voice;
       cachedUser.voiceLoaded = true;
       return true;
     }
-    console.log(
-      `No cached voice data for user ${userId} in guild ${this.guild.id}. Checking database...`,
-    );
-
     const userVoice = await getUserVoice(this.guild.id, userId);
 
     if (userVoice) {
@@ -359,38 +344,6 @@ https://top.gg/bot/1511773768438251660#reviews`,
       }
     } catch (error) {
       console.error("Could not send the token usage notice");
-    }
-  }
-
-  async logMessageToSupabase(text: string) {
-    try {
-      if (this.message.member) {
-        await upsertGuildMember(this.message.member);
-      }
-
-      await insertGuildChatLog({
-        message: this.message,
-        spokenMessage: text,
-        ttsMode: this.guild.settings.tts.room_prefix_enabled
-          ? "room_prefix"
-          : "channel",
-      });
-    } catch (error) {
-      console.error("Error logging TTS message to Supabase:", error);
-    }
-  }
-
-  logMessageDetails(text: string) {
-    try {
-      console.log(
-        `⚔️ Guild: ${this.message.guild?.name}`,
-        `📢 User: ${this.message.author.username}`,
-        `📜 Message: ${text}`,
-        `🎙️ Count: ${this.guild.settings.logging?.message_count ?? 0}`,
-      );
-    } catch (error) {
-      console.error("Error logging TTS message details:", error);
-      throw new Error("Failed to log TTS message details.");
     }
   }
 }

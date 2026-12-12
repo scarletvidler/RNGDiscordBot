@@ -465,6 +465,10 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      privacy_delete_user_profile: {
+        Args: { subject: string }
+        Returns: undefined
+      }
       monetization_reconcile_fulfillment: {
         Args: { app: string; entitlement: string }
         Returns: Json
