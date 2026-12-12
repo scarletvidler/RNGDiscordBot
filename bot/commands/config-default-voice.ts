@@ -14,7 +14,7 @@ import {
   DBUpsertGuildTTSSettings,
   syncGuildTTSSettingsWithDB,
 } from "../../supabase/models/guilds.ts";
-import { DEFAULTS, getDefaultVoiceId, isPresetVoice } from "../config/defaults.ts";
+import { getDefaultVoiceId, isPresetVoice } from "../config/defaults.ts";
 import { autocompleteVoiceModels } from "../modules/autocompleteVoiceModels.ts";
 
 const command: BotCommand = {
@@ -66,9 +66,7 @@ const command: BotCommand = {
       !can(guild, selectVoice)
     ) {
       await interaction.editReply(
-        VOICE_MODULES[selectedModel].provider === "elevenlabs"
-          ? `Use the default female voice or enter \`${DEFAULTS.maleElevenLabsVoiceId}\` for the male voice. Other IDs require custom voice selection.`
-          : "This server needs voice selection to choose a custom voice.",
+        "Choose a suggested preset or leave the voice ID blank for the default. Other IDs require custom voice selection.",
       );
       return;
     }

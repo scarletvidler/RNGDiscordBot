@@ -120,7 +120,7 @@ export async function startBot(): Promise<void> {
       activities: [
         {
           type: 3,
-          name: `v${botVersion}: going live tomorrow!`,
+          name: `v${botVersion}: now live!`,
         },
       ],
       status: "online",

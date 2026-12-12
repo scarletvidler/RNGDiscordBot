@@ -70,18 +70,20 @@ test("monthly plans, rollover and guild top-ups preserve token accounting", asyn
     topup = false,
     existingGuild,
     policyName,
+    replacing,
   }: {
     quantity?: number;
     rollover?: number;
     topup?: boolean;
     existingGuild?: string;
     policyName?: string;
+    replacing?: { subscription: string; buyer: string };
   } = {}) {
     const guild = existingGuild ?? String(++sequence);
     const sku = String(++sequence);
     const entitlement = String(++sequence);
-    const subscription = String(++sequence);
-    const buyer = String(++sequence);
+    const subscription = replacing?.subscription ?? String(++sequence);
+    const buyer = replacing?.buyer ?? String(++sequence);
     if (!existingGuild)
       await sql("insert into public.guilds(id) values($1)", [guild]);
     await rpc("monetization_upsert_skus", [
@@ -118,7 +120,9 @@ test("monthly plans, rollover and guild top-ups preserve token accounting", asyn
     ]);
     const dates = (
       await sql(
-        "select now()-interval '20 days' as start,now()+interval '10 days' as finish",
+        replacing
+          ? "select now() as start,now()+interval '1 month' as finish"
+          : "select now()-interval '20 days' as start,now()+interval '10 days' as finish",
       )
     )[0];
     if (!topup)
@@ -1257,6 +1261,40 @@ test("monthly plans, rollover and guild top-ups preserve token accounting", asyn
         )[0].n,
         1,
       );
+    },
+  );
+
+  await t.test(
+    "a tier switch cannot renew the previous entitlement before its end event",
+    async () => {
+      await db.exec("reset role");
+      await db.exec(
+        await readFile(
+          new URL(
+            "../../supabase/migrations/20261212000000_current_subscription_entitlements.sql",
+            import.meta.url,
+          ),
+          "utf8",
+        ),
+      );
+      const plus = await fixture({
+        policyName: "plusGuild",
+        quantity: 100000,
+        rollover: 1,
+      });
+      await plus.grant();
+      const lite = await fixture({
+        existingGuild: plus.guild,
+        replacing: plus,
+        policyName: "liteGuild",
+        quantity: 8000,
+      });
+      await plus.grant();
+      await lite.grant();
+      await lite.grant();
+      assert.equal((await state(plus.guild)).token_balance, 108000);
+      const policy = await rpc("monetization_get_guild_policy", [app, plus.guild]);
+      assert.equal(policy.policy_name, "liteGuild");
     },
   );
 

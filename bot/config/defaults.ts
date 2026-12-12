@@ -21,6 +21,11 @@ export function getDefaultVoiceId(model: IAM_Voice_Module_Id): string {
 }
 
 export function isPresetVoice(model: IAM_Voice_Module_Id, voiceId: string): boolean {
+  if (voiceId === getDefaultVoiceId(model)) return true;
+  if (
+    VOICE_MODULES[model].provider === "elevenlabs" &&
+    voiceId === DEFAULTS.maleElevenLabsVoiceId
+  ) return true;
   return getPresetVoices(model).some(({ id }) => id === voiceId);
 }
 

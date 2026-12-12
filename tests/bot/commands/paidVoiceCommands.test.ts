@@ -451,10 +451,10 @@ test("setup requires consent, saves only authorized channel lists and rolls back
     "everyone",
     "mode=prefix",
     "updates:yes",
-    "preset:yes",
+    "preset-voice=6WwXjDDEMyNmFG95zycZ",
     "confirm",
   ]);
-  assert.equal(writes.at(-1)!.default_voice_id, "2gPFXx8pN3Avh27Dw5Ma");
+  assert.equal(writes.at(-1)!.default_voice_id, "6WwXjDDEMyNmFG95zycZ");
   assert.deepEqual(success.created, ["new-0"]);
   assert.deepEqual(success.deleted, []);
   assert.equal(writes.at(-1)!.confirmed_18_plus_only, true);
@@ -473,7 +473,7 @@ test("setup requires consent, saves only authorized channel lists and rolls back
     "create-channel=existing",
     "channel=text,voice",
     "updates:no",
-    "preset:no",
+    "preset-voice=OZ0L6eISlOejga3XjDFt",
     "confirm",
   ]);
   assert.deepEqual(writes.at(-1)!.tts_channel_ids, ["text", "voice"]);
@@ -490,7 +490,7 @@ test("setup requires consent, saves only authorized channel lists and rolls back
       "channel=text,voice",
       "channel=text",
       "updates:no",
-      "preset:no",
+      "preset-voice=OZ0L6eISlOejga3XjDFt",
       "cancel",
     ],
     { blockedChannel: "voice" },
@@ -527,7 +527,7 @@ test("setup requires consent, saves only authorized channel lists and rolls back
       "mode=channel",
       "create-channel=create",
       "updates:yes",
-      "preset:no",
+      "preset-voice=OZ0L6eISlOejga3XjDFt",
       "confirm",
     ],
     { existingUpdates: true, failSave: true },
@@ -541,7 +541,7 @@ test("setup requires consent, saves only authorized channel lists and rolls back
   assert.match(failed.replies.at(-1)!, /save failed/);
 
   const skipped = await run(
-    ["age:yes", "everyone", "mode=prefix", "updates:no", "preset:no", "confirm"],
+    ["age:yes", "everyone", "mode=prefix", "updates:no", "preset-voice=OZ0L6eISlOejga3XjDFt", "confirm"],
     { existingUpdates: true },
   );
   assert.deepEqual(skipped.created, []);
