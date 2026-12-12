@@ -8,6 +8,7 @@ import {
 } from "discord.js";
 import { keyedQueue } from "../helpers/keyedQueue.ts";
 import {
+  getCatalogSku,
   getKnownPurchasers,
   upsertEntitlement,
   upsertMonetizationSkus,
@@ -108,7 +109,10 @@ export async function recordEntitlement(
   await keyedQueue.run(
     `monetization:entitlement:${entitlement.id}`,
     async () => {
-      await ensureSkus(client, [record.skuId]);
+      // Discord still returns entitlements for retired products.
+      if (!catalog.has(record.skuId) && !(await getCatalogSku(record.skuId))) {
+        await ensureSkus(client, [record.skuId]);
+      }
       await upsertEntitlement(record, observedAt, deleted);
       await dispatchFulfillment(client, record.id);
     },
