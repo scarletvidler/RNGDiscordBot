@@ -34,7 +34,7 @@ const command: BotCommand = {
 
     embed.setTitle("TTS Token Usage");
     embed.setDescription(
-      state.has_active_subscription
+      state.managed_plan && state.has_active_subscription
         ? `${message}\nThis server has an active subscription.`
         : message,
     );

@@ -2,7 +2,7 @@ import { parseArgs } from "node:util";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { SKUFlags, SKUType } from "discord.js";
-import { getSupabaseAdmin } from "./client.ts";
+import { getCatalogSku } from "./models/monetization.ts";
 import { subscriptionPlans } from "./subscriptionPlans.ts";
 import {
   getSkuAction,
@@ -22,14 +22,6 @@ export interface ConfigurePlanOptions {
   enable: boolean;
   apply: boolean;
   replace: boolean;
-}
-
-interface CatalogSku {
-  application_id: string;
-  id: string;
-  name: string;
-  type: number;
-  flags: number;
 }
 
 function validateId(id: string): void {
@@ -172,8 +164,6 @@ export function buildPlanActions(
 
 export async function configurePlans(options: ConfigurePlanOptions) {
   const actions = buildPlanActions(options);
-  const supabase = getSupabaseAdmin();
-  if (!supabase) throw new Error("Supabase client not initialized");
   if (process.env.CLIENT_ID !== options.applicationId) {
     throw new Error("--app must match CLIENT_ID in the selected environment.");
   }
@@ -181,23 +171,8 @@ export async function configurePlans(options: ConfigurePlanOptions) {
   // Validate every selected SKU before writing any configuration.
   const prepared = [];
   for (const action of actions) {
-    const { data, error } = await supabase
-      .rpc("monetization_get_sku", {
-        app: action.application_id,
-        sku: action.sku_id,
-      })
-      .abortSignal(AbortSignal.timeout(12_000));
-    if (error) {
-      throw new Error(
-        "Could not read the SKU catalog. Check the database and applied migrations.",
-      );
-    }
-    const sku = data as unknown as CatalogSku | null;
-    if (
-      !sku ||
-      sku.application_id !== action.application_id ||
-      sku.id !== action.sku_id
-    ) {
+    const sku = await getCatalogSku(action.sku_id);
+    if (!sku) {
       throw new Error(
         `SKU ${action.sku_id} is not imported for this application. Run the bot's catalog recovery first.`,
       );
