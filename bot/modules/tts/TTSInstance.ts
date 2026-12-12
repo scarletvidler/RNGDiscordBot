@@ -34,6 +34,7 @@ export class TTSInstance {
   private guild: DBGuildWithSettings;
   private client: ExtendedClient;
   private voice: DBVoiceUser | DBVoiceRole | null = null;
+  private isCommand: boolean = false;
 
   constructor(
     message: TTSInput,
@@ -44,6 +45,7 @@ export class TTSInstance {
     this.guild = guild;
     this.channel = message.channel;
     this.client = client;
+    this.isCommand = message.commandInteraction !== undefined; // if /t is used, this will be true
   }
 
   checkIfRepliesAreEnabled(): boolean {
@@ -56,16 +58,18 @@ export class TTSInstance {
     client: ExtendedClient,
   ): Promise<TTSInstance> {
     const instance = new TTSInstance(message, guild, client);
-    instance.reply = await instance.sendMessage(
-      "Listening for TTS messages...",
-    );
+    if (!instance.isCommand) {
+      instance.reply = await instance.sendMessage(
+        "Listening for TTS messages...",
+      );
+    }
     return instance;
   }
 
   async sendMessage(messageToSend: string) {
     try {
-      if (this.message.commandInteraction) {
-        return await this.message.commandInteraction.editReply(messageToSend);
+      if (!this.isCommand) {
+        return await this.reply?.edit(messageToSend);
       }
       if (!this.checkIfRepliesAreEnabled()) {
         console.log("Replies are disabled for this guild. Skipping reply.");
@@ -97,7 +101,7 @@ export class TTSInstance {
         return;
       }
       if (
-        this.message.commandInteraction &&
+        this.isCommand &&
         requestedChannelId !== this.message.member?.voice.channelId
       ) {
         await this.updateReply(
@@ -111,7 +115,7 @@ export class TTSInstance {
           this.guild.id,
         );
         if (
-          this.message.commandInteraction &&
+          this.isCommand &&
           voiceInstance &&
           voiceInstance.currentChannel.id !==
             this.message.member.voice.channel.id
@@ -152,7 +156,7 @@ export class TTSInstance {
           this.guild.settings.tts,
           this.guild,
         );
-        if (!prepared.text) {
+        if (!prepared.text && !this.isCommand) {
           await this.updateReply(
             "There is no text to read after removing voice tags.",
           );
@@ -171,7 +175,7 @@ export class TTSInstance {
         voiceInstance.player.playSoundFile(audio);
         voiceInstance.resetIdleCountdown();
 
-        if (this.reply) {
+        if (this.reply && !this.isCommand) {
           await this.updateReply("Message played in voice channel.");
         }
 
@@ -200,8 +204,8 @@ https://top.gg/bot/1511773768438251660#reviews`,
   }
 
   async updateReply(content: string): Promise<void> {
-    if (this.message.commandInteraction) {
-      await this.message.commandInteraction.editReply(content);
+    if (this.isCommand) {
+      await this.message.commandInteraction?.editReply(content);
     } else {
       await this.reply?.edit(content);
     }
