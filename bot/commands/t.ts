@@ -40,6 +40,12 @@ const command: BotCommand = {
       return;
     }
     const text = interaction.options.getString("text", true);
+
+    // Lerche should type the users
+    await interaction.channel.send({
+      content: `@${interaction.user.username} said: ${text}`,
+    });
+
     await handleTtsMessage(
       {
         id: interaction.id,
