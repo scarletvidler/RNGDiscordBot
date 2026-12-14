@@ -3,6 +3,8 @@ import { DBGuildWithSettings } from "../../supabase/models/guilds.ts";
 
 export const TOKEN_WARNING_START = 100;
 const SUPPORT_GIF_URL = "https://c.tenor.com/Q70pTPV9w6YAAAAC/tenor.gif";
+const TOKEN_HELP =
+  "An admin can check your plan and balance with `/info-token-count`.\n\n[Compare plans](https://www.lerche.app/pricing) · [Open my Discord store](https://discord.com/discovery/applications/1511773768438251660/store)";
 
 export function usageMessage(
   totalUsage: number,
@@ -10,28 +12,19 @@ export function usageMessage(
 ): MessageCreateOptions {
   const allowance = guild.settings.logging.token_limit;
   const remainingTokens = Math.max(allowance - totalUsage, 0);
+  if (remainingTokens === 0) return usageLimitReachedMessage(guild);
+
   const embed = new EmbedBuilder()
     .setColor(0xffb347)
-    .setTitle("Lerche Usage Notice")
+    .setTitle("Running low on tokens")
     .setDescription(
-      `Your server has **${remainingTokens.toLocaleString()} Lerche Tokens remaining**. TTS pauses when your tokens run out.
-
-New servers receive a small starter allowance of **1,000 Lerche Tokens** to try Lerche. Voice generation costs money, so this free allowance is limited.
-
-Use \`/info-token-count\` to check your server's balance. For help getting more tokens, use \`/help\` or visit https://www.patreon.com/cw/LercheTTS.`,
+      `Your server has **${remainingTokens.toLocaleString()} Lerche Token${remainingTokens === 1 ? "" : "s"}** left. I’ll pause reading messages when you run out.\n\n${TOKEN_HELP}`,
     )
-    .addFields(
-      {
-        name: "📊 Current Total Usage",
-        value: `${totalUsage.toLocaleString()} tokens`,
-        inline: true,
-      },
-      {
-        name: "⏳ Remaining Before Cutoff",
-        value: `${remainingTokens.toLocaleString()} tokens`,
-        inline: true,
-      },
-    )
+    .addFields({
+      name: "📊 Total tokens used",
+      value: totalUsage.toLocaleString(),
+      inline: true,
+    })
     .setImage(SUPPORT_GIF_URL);
 
   return { embeds: [embed] };
@@ -43,19 +36,13 @@ export function usageLimitReachedMessage(
   const totalUsage = guild.settings.logging.token_total_usage;
   const embed = new EmbedBuilder()
     .setColor(0xe74c3c)
-    .setTitle("Lerche TTS Paused")
+    .setTitle("TTS is paused")
     .setDescription(
-      [
-        "Your server has run out of Lerche Tokens, so TTS is paused.",
-        "",
-        "New servers receive a small starter allowance of **1,000 Lerche Tokens** to try Lerche. Voice generation costs money, so this free allowance is limited.",
-        "",
-        "Use `/info-token-count` to check your server's balance. For help getting more tokens, use `/help` or visit https://www.patreon.com/cw/LercheTTS.",
-      ].join("\n"),
+      `Your server has run out of Lerche Tokens. I’ll be able to read messages again as soon as you have more.\n\n${TOKEN_HELP}`,
     )
     .addFields({
-      name: "📊 Current Total Usage",
-      value: `${totalUsage.toLocaleString()} tokens`,
+      name: "📊 Total tokens used",
+      value: totalUsage.toLocaleString(),
       inline: true,
     })
     .setImage(SUPPORT_GIF_URL);

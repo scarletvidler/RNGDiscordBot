@@ -127,21 +127,20 @@ test("guild votes unlock all members for the policy interval and survive a reloa
   );
   votes.set("500", new Date(Date.now() - 25 * 3600000).toISOString());
   assert.equal(await ensureVotingAccess(message, guild), false);
-  for (const [policy, hours] of [
-    [liteGuild, 24],
-    [starterGuild, 48],
+  for (const [policy, hours, duration] of [
+    [liteGuild, 24, /24 hours/],
+    [starterGuild, 48, /48 hours/],
+    [basicGuild, 168, /7 days/],
   ] as const) {
     guild.policy = policy;
     votes.set("500", new Date(now - hours * 3600000 + 1).toISOString());
     assert.equal(await ensureVotingAccess(message, guild), true);
     votes.set("500", new Date(now - hours * 3600000).toISOString());
     assert.equal(await ensureVotingAccess(message, guild), false);
-    assert.match(JSON.stringify(replies.at(-1)), new RegExp(`${hours} hours`));
+    assert.match(JSON.stringify(replies.at(-1)), duration);
   }
-  for (const policy of [basicGuild, plusGuild]) {
-    guild.policy = policy;
-    assert.equal(await ensureVotingAccess(message, guild), true);
-  }
+  guild.policy = plusGuild;
+  assert.equal(await ensureVotingAccess(message, guild), true);
   guild.policy = freeGuild;
   const checksBeforeDevelopmentMode = checks;
   for (const value of ["true", "TRUE", " True "]) {

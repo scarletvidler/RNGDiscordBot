@@ -38,19 +38,13 @@ test("voice dropdowns follow guild policy and exclude unintegrated models", asyn
       guild as Parameters<typeof autocompleteVoiceModels>[1],
     );
   await suggest();
-  assert.deepEqual(
-    choices.map((choice) => choice.value),
-    ["elevenlabs:eleven_flash_v2_5"],
-  );
-  guild.policy = liteGuild;
-  await suggest();
   assert.deepEqual(choices.map((choice) => choice.value).sort(), [
     "elevenlabs:eleven_flash_v2_5",
-    "fish:s2.1-pro",
+    "elevenlabs:eleven_v3",
   ]);
   assert.equal(can(guild, useEmotionTags), false);
   assert.equal(can(guild, selectVoice), false);
-  for (const policy of [starterGuild, basicGuild]) {
+  for (const policy of [liteGuild, starterGuild]) {
     guild.policy = policy;
     await suggest();
     assert.deepEqual(choices.map((choice) => choice.value).sort(), [
@@ -58,18 +52,24 @@ test("voice dropdowns follow guild policy and exclude unintegrated models", asyn
       "elevenlabs:eleven_v3",
       "fish:s2.1-pro",
     ]);
-    assert.equal(can(guild, selectVoice), policy === basicGuild);
+    assert.equal(can(guild, selectVoice), false);
+    assert.equal(can(guild, useEmotionTags), false);
   }
-  assert.equal(can({ policy: starterGuild }, useEmotionTags), false);
-  assert.equal(can({ policy: basicGuild }, useEmotionTags), true);
-  guild.policy = basicGuild;
-  interaction.commandName = "personal-set-my-voice";
-  await suggest();
-  assert.deepEqual(choices.map((choice) => choice.value).sort(), [
+  const allModels = [
     "elevenlabs:eleven_flash_v2_5",
     "elevenlabs:eleven_v3",
+    "elevenlabs:eleven_v4",
+    "fish:drama-3",
     "fish:s2.1-pro",
-  ]);
+  ];
+  guild.policy = basicGuild;
+  assert.equal(can(guild, selectVoice), true);
+  assert.equal(can(guild, useEmotionTags), true);
+  for (const command of ["config-default-voice", "personal-set-my-voice"]) {
+    interaction.commandName = command;
+    await suggest();
+    assert.deepEqual(choices.map((choice) => choice.value).sort(), allModels);
+  }
   guild.policy = freeGuild;
   interaction.commandName = "personal-set-my-voice";
   await suggest();
@@ -79,13 +79,7 @@ test("voice dropdowns follow guild policy and exclude unintegrated models", asyn
     { permission: "modules", moduleIds: ["fish:s3-pro"] },
   ];
   await suggest();
-  assert.deepEqual(choices.map((choice) => choice.value).sort(), [
-    "elevenlabs:eleven_flash_v2_5",
-    "elevenlabs:eleven_v3",
-    "elevenlabs:eleven_v4",
-    "fish:drama-3",
-    "fish:s2.1-pro",
-  ]);
+  assert.deepEqual(choices.map((choice) => choice.value).sort(), allModels);
   guild.policy = [];
   await suggest();
   assert.equal(choices.length, 0);
@@ -160,7 +154,7 @@ test("voice commands resolve copied models while enforcing package access before
     assert.equal(allowWrite, true, "denied commands must not call providers");
     return { ensureVoiceAvailable: async (id: string) => id };
   });
-  let selectedModel = "elevenlabs:eleven_v3";
+  let selectedModel = "elevenlabs:eleven_v4";
   const replies: string[] = [];
   const interaction = {
     applicationId: "100",
@@ -192,19 +186,19 @@ test("voice commands resolve copied models while enforcing package access before
   };
   await execute(defaultVoice);
   assert.match(replies.at(-1)!, /not included in this server's package/);
-  selectedModel = "elevenlabs:eleven_flash_v2_5";
+  selectedModel = "elevenlabs:eleven_v3";
   await execute(defaultVoice);
   assert.match(replies.at(-1)!, /voice selection/);
   await execute(personalVoice);
   assert.match(replies.at(-1)!, /voice selection/);
 
-  policyName = "basicGuild";
+  policyName = "starterGuild";
   for (const command of [defaultVoice, personalVoice]) {
     selectedModel = "Fish Audio Drama 3";
     await execute(command);
     assert.match(
       replies.at(-1)!,
-      command === defaultVoice ? /not included/ : /needs Higher Voice Modules/,
+      command === defaultVoice ? /not included/ : /voice selection/,
     );
     selectedModel = "not a model";
     await execute(command);
@@ -217,12 +211,16 @@ test("voice commands resolve copied models while enforcing package access before
     await execute(command);
     assert.match(
       replies.at(-1)!,
-      command === defaultVoice ? /not included/ : /needs Higher Voice Modules/,
+      command === defaultVoice ? /not included/ : /unavailable/,
     );
   }
   allowWrite = true;
   for (const command of [defaultVoice, personalVoice]) {
-    for (const input of [" Fish Audio Drama 3 ", "FISH:DRAMA-3"]) {
+    for (const [plan, input] of [
+      ["basicGuild", " Fish Audio Drama 3 "],
+      ["plusGuild", "FISH:DRAMA-3"],
+    ]) {
+      policyName = plan;
       selectedModel = input;
       const previousWrites = writes.length;
       await execute(command);
@@ -451,9 +449,11 @@ test("setup requires consent, saves only authorized channel lists and rolls back
     "everyone",
     "mode=prefix",
     "updates:yes",
+    "model=elevenlabs:eleven_v3",
     "preset-voice=6WwXjDDEMyNmFG95zycZ",
     "confirm",
   ]);
+  assert.equal(writes.at(-1)!.tts_model, "elevenlabs:eleven_v3");
   assert.equal(writes.at(-1)!.default_voice_id, "6WwXjDDEMyNmFG95zycZ");
   assert.deepEqual(success.created, ["new-0"]);
   assert.deepEqual(success.deleted, []);
@@ -473,9 +473,11 @@ test("setup requires consent, saves only authorized channel lists and rolls back
     "create-channel=existing",
     "channel=text,voice",
     "updates:no",
+    "model=elevenlabs:eleven_flash_v2_5",
     "preset-voice=OZ0L6eISlOejga3XjDFt",
     "confirm",
   ]);
+  assert.equal(writes.at(-1)!.tts_model, "elevenlabs:eleven_flash_v2_5");
   assert.deepEqual(writes.at(-1)!.tts_channel_ids, ["text", "voice"]);
   assert.match(multiple.replies.at(-1)!, /<#text>, <#voice>/);
   assert.deepEqual(multiple.created, []);
@@ -490,6 +492,7 @@ test("setup requires consent, saves only authorized channel lists and rolls back
       "channel=text,voice",
       "channel=text",
       "updates:no",
+      "model=elevenlabs:eleven_v3",
       "preset-voice=OZ0L6eISlOejga3XjDFt",
       "cancel",
     ],
@@ -527,6 +530,7 @@ test("setup requires consent, saves only authorized channel lists and rolls back
       "mode=channel",
       "create-channel=create",
       "updates:yes",
+      "model=elevenlabs:eleven_v3",
       "preset-voice=OZ0L6eISlOejga3XjDFt",
       "confirm",
     ],
@@ -541,7 +545,15 @@ test("setup requires consent, saves only authorized channel lists and rolls back
   assert.match(failed.replies.at(-1)!, /save failed/);
 
   const skipped = await run(
-    ["age:yes", "everyone", "mode=prefix", "updates:no", "preset-voice=OZ0L6eISlOejga3XjDFt", "confirm"],
+    [
+      "age:yes",
+      "everyone",
+      "mode=prefix",
+      "updates:no",
+      "model=elevenlabs:eleven_v3",
+      "preset-voice=OZ0L6eISlOejga3XjDFt",
+      "confirm",
+    ],
     { existingUpdates: true },
   );
   assert.deepEqual(skipped.created, []);
