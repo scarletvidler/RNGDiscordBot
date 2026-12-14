@@ -7,9 +7,12 @@ import {
 import { DEFAULTS } from "../../../../bot/config/defaults.ts";
 import type { DBVoiceUser } from "../../../../supabase/models/voice.ts";
 
-import { allow } from "../../../../bot/iam/permissions.ts";
-import { type IAM_Guild_Policy } from "../../../../bot/iam/objects.ts";
-import { can, limit, useTextLength } from "../../../../bot/iam/permissions.ts";
+import {
+  allow,
+  can,
+  limit,
+  useTextLength,
+} from "../../../../bot/iam/permissions.ts";
 import {
   freeGuild,
   liteGuild,
@@ -32,23 +35,8 @@ test("Free and Lite have a message character cap; missing or invalid limits stil
     false,
   );
 });
-const standard = {
-  policy: [
-    allow("modules", "elevenlabs:eleven_flash_v2_5"),
-  ] as IAM_Guild_Policy,
-};
-const plus = {
-  policy: [
-    allow(
-      "modules",
-      "elevenlabs:eleven_flash_v2_5",
-      "elevenlabs:eleven_v3",
-      "fish:s2.1-pro",
-    ),
-    allow("voiceSelection"),
-    allow("emotionTags"),
-  ],
-};
+const standard = { policy: freeGuild };
+const plus = { policy: plusGuild };
 
 test("standard access removes direction tags while keeping spoken words", () => {
   assert.equal(
@@ -64,12 +52,20 @@ test("Free and Lite play the server's male preset even with a saved personal voi
     tts_model: DEFAULTS.defaultModel,
     default_voice_id: DEFAULTS.maleElevenLabsVoiceId,
   };
-  const personal = { voice_id: "custom", voice_provider: DEFAULTS.defaultModel } as DBVoiceUser;
+  const personal = {
+    voice_id: "custom",
+    voice_provider: DEFAULTS.defaultModel,
+  } as DBVoiceUser;
   for (const policy of [freeGuild, liteGuild]) {
-    assert.equal(getSpeechOptions(settings, personal, { policy }).voiceId, settings.default_voice_id);
+    assert.equal(
+      getSpeechOptions(settings, personal, { policy }).voiceId,
+      settings.default_voice_id,
+    );
   }
   assert.equal(
-    getSpeechOptions({ ...settings, tts_model: "fish:s2.1-pro" }, null, { policy: liteGuild }).voiceId,
+    getSpeechOptions({ ...settings, tts_model: "fish:s2.1-pro" }, null, {
+      policy: liteGuild,
+    }).voiceId,
     DEFAULTS.voiceIds.fish,
   );
 });
@@ -84,7 +80,7 @@ test("expired access ignores stored custom voices and high models without changi
     voice_id: "personal-fish-voice",
   } as DBVoiceUser;
   assert.deepEqual(getSpeechOptions(settings, voice, standard), {
-    model: "elevenlabs:eleven_flash_v2_5",
+    model: "elevenlabs:eleven_v3",
     voiceId: DEFAULTS.voiceIds.elevenlabs,
   });
   assert.equal(settings.default_voice_id, "guild-fish-voice");
@@ -97,27 +93,31 @@ test("expired access ignores stored custom voices and high models without changi
 
 test("voice and model access are checked independently", () => {
   const settings = {
-    tts_model: "elevenlabs:eleven_v3",
+    tts_model: "elevenlabs:eleven_v4",
     default_voice_id: "guild-voice",
   };
   const voice = {
-    voice_provider: "elevenlabs:eleven_v3",
+    voice_provider: "fish:drama-3",
     voice_id: "personal-voice",
   } as DBVoiceUser;
   assert.deepEqual(getSpeechOptions(settings, null, { policy: basicGuild }), {
-    model: "elevenlabs:eleven_v3",
+    model: "elevenlabs:eleven_v4",
     voiceId: "guild-voice",
   });
   assert.deepEqual(getSpeechOptions(settings, voice, { policy: basicGuild }), {
-    model: "elevenlabs:eleven_v3",
+    model: "fish:drama-3",
     voiceId: "personal-voice",
   });
   assert.deepEqual(
-    getSpeechOptions(settings, voice, {
-      policy: [...standard.policy, allow("voiceSelection")],
-    }),
+    getSpeechOptions(
+      settings,
+      { ...voice, voice_provider: "elevenlabs:eleven_v4" },
+      {
+        policy: [...standard.policy, allow("voiceSelection")],
+      },
+    ),
     {
-      model: "elevenlabs:eleven_flash_v2_5",
+      model: "elevenlabs:eleven_v3",
       voiceId: "personal-voice",
     },
   );
@@ -128,7 +128,7 @@ test("voice and model access are checked independently", () => {
       ),
     }),
     {
-      model: "elevenlabs:eleven_v3",
+      model: "elevenlabs:eleven_v4",
       voiceId: DEFAULTS.voiceIds.elevenlabs,
     },
   );
@@ -153,32 +153,28 @@ test("provider fallback never sends a Fish voice ID to ElevenLabs", () => {
       policy: [...standard.policy, allow("voiceSelection")],
     }),
     {
-      model: "elevenlabs:eleven_flash_v2_5",
+      model: "elevenlabs:eleven_v3",
       voiceId: DEFAULTS.voiceIds.elevenlabs,
     },
   );
 });
 
-test("module grants allow one advanced model without granting every advanced model", () => {
-  const access = {
-    policy: [
-      allow("modules", "elevenlabs:eleven_flash_v2_5", "elevenlabs:eleven_v3"),
-    ],
-  };
-  assert.equal(
-    getSpeechOptions(
-      { tts_model: "elevenlabs:eleven_v3", default_voice_id: "" },
-      null,
-      access,
-    ).model,
-    "elevenlabs:eleven_v3",
-  );
+test("Lite keeps Fish S2.1 Pro access but falls back to v3 for v4", () => {
+  const access = { policy: liteGuild };
   assert.equal(
     getSpeechOptions(
       { tts_model: "fish:s2.1-pro", default_voice_id: "" },
       null,
       access,
     ).model,
-    "elevenlabs:eleven_flash_v2_5",
+    "fish:s2.1-pro",
+  );
+  assert.equal(
+    getSpeechOptions(
+      { tts_model: "elevenlabs:eleven_v4", default_voice_id: "" },
+      null,
+      access,
+    ).model,
+    "elevenlabs:eleven_v3",
   );
 });

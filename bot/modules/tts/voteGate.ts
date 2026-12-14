@@ -51,12 +51,14 @@ export function voteRequiredMessage(
   botId: string,
   guild: DBGuildWithSettings,
 ): MessageCreateOptions {
+  const hours = voteInterval(guild);
+  const duration = hours === 7 * 24 ? "7 days" : `${hours} hours`;
   const embed = new EmbedBuilder()
     .setColor(0xffb347)
     .setTitle("Support Lerche by voting")
     .setDescription(
       [
-        `One member needs to vote to unlock TTS for everyone in this server for ${voteInterval(guild)} hours.`,
+        `One member’s vote unlocks TTS for everyone in this server for ${duration}.`,
         "",
         "After voting, that member should send a TTS message or run `/t` here so Lerche can verify the vote. Everyone can then use TTS until the vote expires.",
       ].join("\n"),

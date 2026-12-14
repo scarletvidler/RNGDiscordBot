@@ -54,7 +54,7 @@ const command: BotCommand = {
       !can(VOICE_MODULES[moduleId], isIntegrated)
     ) {
       await interaction.editReply(
-        "This server needs Higher Voice Modules to use that model.",
+        "That model is unavailable here. Choose a model from the suggestions.",
       );
       return;
     }

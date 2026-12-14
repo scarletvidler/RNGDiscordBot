@@ -1,6 +1,6 @@
 # Plans and tokens
 
-New servers receive **6,000 Lerche Tokens** as a small starter allowance to try Lerche, using **ElevenLabs Flash v2.5** by default. Voice generation costs money, so the free allowance is limited. Lerche warns you when your balance reaches 100 tokens or fewer, then pauses TTS when your tokens run out.
+New servers start with **6,000 Lerche Tokens** and **ElevenLabs v3** as the default model. Lerche warns you when you have 100 tokens or fewer left and pauses TTS when you run out.
 
 Plans share benefits with everyone in the server. Check Lerche's Discord store for available products.
 
@@ -9,18 +9,18 @@ Plans share benefits with everyone in the server. Check Lerche's Discord store f
 | Free    |          Free | 6,000 once for a new server | 300                    | 24 hours                                 |
 | Lite    |            $2 | 8,000 per billing month     | 300                    | 24 hours                                 |
 | Starter |            $5 | 20,000 per billing month    | No Lerche cap          | 48 hours                                 |
-| Basic   |           $10 | 50,000 per billing month    | No Lerche cap          | No vote required                         |
+| Basic   |           $10 | 50,000 per billing month    | No Lerche cap          | 7 days                                   |
 | Plus    |           $20 | 100,000 per billing month   | No Lerche cap          | No vote required                         |
 
 Prices are in USD. Discord and speech-provider limits still apply, and every plan uses tokens for speech.
 
-Free uses ElevenLabs Flash v2.5. Lite adds Fish Audio S2.1 Pro. Starter adds ElevenLabs v3. Basic adds emotion tags and custom voice selection. Plus adds ElevenLabs v4 and Fish Audio Drama 3.
+Every plan includes ElevenLabs v3 and Flash v2.5. Lite and above also include Fish Audio S2.1 Pro. Basic and Plus include all five models, adding ElevenLabs v4 and Fish Audio Drama 3.
 
-Lite and Starter have no emotion tags. Free, Lite, and Starter use Lerche’s default voice for the selected model. Basic and Plus can choose custom server-default and personal voices. Basic and Plus roll unused monthly tokens into one more month; Lite and Starter tokens expire at the end of the billing period.
+Admins on every plan can choose a preset voice. Basic and Plus also include emotion tags, custom server voices and personal voices. Their unused monthly tokens roll over for one more month. Lite and Starter tokens expire at the end of the billing period.
 
 ## Voting
 
-On Free, Lite, and Starter, just one member needs to vote for the whole server. After voting, that member should send a TTS message or run `/t` in the server so Lerche can verify it. Everyone then has access until 24 hours (Free/Lite) or 48 hours (Starter) after that vote. The unlock survives a bot restart. Voting does not add tokens.
+On Free, Lite, Starter and Basic, one member votes for the whole server. After voting, that member should send a TTS message or run `/t` in the server so Lerche can verify it. The time in the table starts when the member votes. For example, a Basic server that votes at noon on Monday stays unlocked until noon the following Monday. The unlock survives a bot restart. Voting does not add tokens.
 
 Billing months follow your subscription date. Administrators can check the server’s current plan and remaining tokens with `/info-token-count`.
 

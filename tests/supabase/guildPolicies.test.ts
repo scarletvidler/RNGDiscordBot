@@ -139,6 +139,15 @@ test("IAM model migration preserves voices, updates defaults, and rolls back unk
   }
 
   await db.exec(migration);
+  await db.exec(
+    await readFile(
+      new URL(
+        "../../supabase/migrations/20261214000000_default_elevenlabs_v3.sql",
+        import.meta.url,
+      ),
+      "utf8",
+    ),
+  );
   for (const [oldId, moduleId] of models) {
     assert.deepEqual(
       (
@@ -176,7 +185,7 @@ test("IAM model migration preserves voices, updates defaults, and rolls back unk
         "insert into guild_tts_settings (guild_id, default_voice_id) values ('new', 'voice') returning tts_model",
       )
     ).rows,
-    [{ tts_model: "elevenlabs:eleven_flash_v2_5" }],
+    [{ tts_model: "elevenlabs:eleven_v3" }],
   );
   assert.deepEqual(
     (
