@@ -1,6 +1,6 @@
 {
   "name": "lerche-discord-bot",
-  "version": "1.8.19",
+  "version": "1.8.20",
   "private": true,
   "sideEffects": false,
   "type": "module",

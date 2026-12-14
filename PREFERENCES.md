@@ -12,6 +12,8 @@ Entry format:
 
 - [confirmed] Explain the top-level idea first, then talk through concepts clearly with complete wording, connected reasoning, and concrete examples. Do not sacrifice understanding for brevity. Follow the top-level introduction with a visualization for any long explanation. Scope: Lerche discussions and technical explanations; see the communication guidance in AGENTS.md. Source: user found the ABAC explanation unclear and explicitly requested clearer conceptual explanations and visuals for long explanations. Updated: 2026-11-28.
 
+- [confirmed] Keep Lerche’s server welcome and private welcome message warm, conversational and focused on getting started. Leave token limits and warnings to the existing usage notices. Scope: Discord server join messages. Source: the user found the welcome robotic and asked to leave limit warnings until tokens run low. Updated: 2026-12-14.
+
 ## Testing
 
 - [confirmed] Keep a deliberately small test suite focused on important risks; aggressively remove redundant test files and avoid tests for trivial wrappers or implementation details. Default to no new test files and do not retain production code or test hooks solely for tests. Scope: Lerche automated tests and production design. Source: user explicitly requested a harsh test-file reduction, restrictive AGENTS.md guidance, and a sweep for code existing only for tests. Updated: 2026-11-29.
