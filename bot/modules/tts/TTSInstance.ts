@@ -68,14 +68,10 @@ export class TTSInstance {
 
   async sendMessage(messageToSend: string) {
     try {
-      if (!this.isCommand) {
-        return await this.reply?.edit(messageToSend);
-      }
       if (!this.checkIfRepliesAreEnabled()) {
         console.log("Replies are disabled for this guild. Skipping reply.");
         return;
       }
-      // Create an ephemeral reply to the user to confirm that their TTS message is being processed
       const results = await canSendMessage(this.message);
       if (!results.allowed) {
         console.warn(
@@ -96,8 +92,7 @@ export class TTSInstance {
   async run() {
     try {
       const requestedChannelId = this.message.member?.voice.channelId;
-      // Get or create a VoiceInstance for the guild and join the user's voice channel to play the TTS message
-      if (!(await this._canRunTTS())) {
+      if (this.message.member?.voice.channel && !(await this._canRunTTS())) {
         return;
       }
       if (
@@ -208,7 +203,11 @@ https://top.gg/bot/1511773768438251660#reviews`,
     if (this.isCommand) {
       await this.message.commandInteraction?.editReply(content);
     } else {
-      await this.reply?.edit(content);
+      await this.reply?.edit(content).catch(() => {
+        console.warn(
+          `Could not update TTS reply for message ${this.message.id}`,
+        );
+      });
     }
   }
 
