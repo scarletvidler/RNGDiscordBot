@@ -236,12 +236,13 @@ test("listening channels and /t enforce guild isolation, roles and IAM length be
     member: {
       id: "800",
       roles: { cache: roles },
-      voice: { channel: { id: "650" } },
+      voice: { channelId: "650", channel: { id: "650" } },
     },
     inCachedGuild: () => true,
     deferReply: async () => {},
-    editReply: async (reply: string) => {
-      replies.push(reply);
+    editReply: async (reply: string | { content: string }) => {
+      replies.push(typeof reply === "string" ? reply : reply.content);
+      return { edit: async () => assert.fail("Use the interaction webhook") };
     },
     options: { getString: () => text },
   };
@@ -251,21 +252,25 @@ test("listening channels and /t enforce guild isolation, roles and IAM length be
     activeVoiceConnections: new Map(),
   } as unknown as ExtendedClient;
   let runs = 0;
-  t.mock.method(TTSInstance, "create", async (input: TTSInput) => {
-    assert.equal(
-      input.id,
-      interaction.id,
-      "token reservation uses the interaction's unique ID",
-    );
-    assert.equal(input.author.id, "800");
-    assert.equal(input.content, text);
-    assert.equal(input.commandInteraction, interaction);
-    return {
-      run: async () => {
-        runs++;
-      },
-    } as TTSInstance;
-  });
+  const create = t.mock.method(
+    TTSInstance,
+    "create",
+    async (input: TTSInput) => {
+      assert.equal(
+        input.id,
+        interaction.id,
+        "token reservation uses the interaction's unique ID",
+      );
+      assert.equal(input.author.id, "800");
+      assert.equal(input.content, text);
+      assert.equal(input.commandInteraction, interaction);
+      return {
+        run: async () => {
+          runs++;
+        },
+      } as TTSInstance;
+    },
+  );
   const execute = () =>
     speak.execute(
       interaction as unknown as ChatInputCommandInteraction,
@@ -332,44 +337,63 @@ test("listening channels and /t enforce guild isolation, roles and IAM length be
   text = "Hello everyone";
   await execute();
   assert.equal(runs, 1);
-});
 
-test("/t rechecks room isolation after awaiting permissions and edits its ephemeral response", async (t) => {
-  const replies: string[] = [];
-  const guild = {
-    id: "500",
-    settings: { tts: { replies_enabled: false } },
-  } as unknown as ExtendedClient["installedGuilds"][number];
-  const client = {
-    activeVoiceConnections: new Map(),
-  } as unknown as ExtendedClient;
-  const input = {
-    id: "900",
-    channel: { id: "600" },
-    member: { voice: { channelId: "650", channel: { id: "650" } } },
-    commandInteraction: {
-      editReply: async (text: string) => {
-        replies.push(text);
-        return {
-          edit: async () => {
-            throw new Error(
-              "Ephemeral replies must use the interaction webhook",
-            );
-          },
-        };
-      },
-    },
-  } as unknown as TTSInput;
-  const instance = await TTSInstance.create(input, guild, client);
-  t.mock.method(instance, "_canRunTTS", async () => {
+  // The command posts the text, then TTS must recheck room isolation.
+  create.mock.restore();
+  replies.length = 0;
+  guild.settings.tts.replies_enabled = false;
+  t.mock.method(TTSInstance.prototype, "_canRunTTS", async () => {
     client.activeVoiceConnections.set("500", {
       currentChannel: { id: "651" },
     } as never);
     return true;
   });
-  await instance.run();
+  await execute();
+  assert.match(replies[0], /Hello everyone/);
   assert.match(replies.at(-1)!, /another voice channel/);
   assert.equal(replies.length, 2);
+});
+
+test("a listener outside voice gets a join prompt unless confirmations are off", async () => {
+  const sent: string[] = [];
+  const edits: string[] = [];
+  const guild = {
+    settings: { tts: { replies_enabled: true } },
+  } as unknown as ExtendedClient["installedGuilds"][number];
+  const input = {
+    guild: {
+      members: {
+        me: {
+          permissions: { toArray: () => [] },
+          permissionsIn: () => ({
+            toArray: () => [
+              "ViewChannel",
+              "SendMessages",
+              "ReadMessageHistory",
+              "EmbedLinks",
+              "AttachFiles",
+            ],
+          }),
+        },
+      },
+    },
+    channel: {
+      send: async (text: string) => {
+        sent.push(text);
+        return { edit: async (update: string) => edits.push(update) };
+      },
+    },
+    member: { voice: { channel: null, channelId: null } },
+  } as unknown as TTSInput;
+  const run = async () =>
+    (await TTSInstance.create(input, guild, ClientInstance)).run();
+  await run();
+  assert.equal(sent.length, 1);
+  assert.match(edits[0], /join a voice channel/i);
+  guild.settings.tts.replies_enabled = false;
+  await run();
+  assert.equal(sent.length, 1);
+  assert.equal(edits.length, 1);
 });
 
 for (const lifetime of [false, true]) {
