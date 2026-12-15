@@ -20,6 +20,10 @@ Admins on every plan can choose a preset voice. Basic and Plus also include emot
 
 ## Voting
 
+Your server’s first 10 TTS messages use tokens as usual, but nobody needs to vote. Everyone shares those 10 messages, whether they use a listening channel or `/t`. The count continues across restarts and reinstalls.
+
+From message 11, the voting times in the table apply. If a member’s vote is still valid, you can keep talking.
+
 On Free, Lite, Starter and Basic, one member votes for the whole server. After voting, that member should send a TTS message or run `/t` in the server so Lerche can verify it. The time in the table starts when the member votes. For example, a Basic server that votes at noon on Monday stays unlocked until noon the following Monday. The unlock survives a bot restart. Voting does not add tokens.
 
 Billing months follow your subscription date. Administrators can check the server’s current plan and remaining tokens with `/info-token-count`.

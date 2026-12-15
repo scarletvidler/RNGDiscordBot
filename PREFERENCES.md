@@ -58,7 +58,7 @@ Entry format:
 
 - [confirmed] Attach the resolved policy directly to DBGuildWithSettings on loading and changes. Commands and playback should read can(guild, check) directly; use the existing shared guild refresh for expiry, without a separate IAM guild cache, PlanAccess wrapper, or derived permission flags. Scope: guild feature access; supersedes the earlier featureCheck and separate policy-cache designs. Source: user rejected guildPolicy/planAccess indirection and approved attaching the policy to the loaded guild object. Updated: 2026-11-29.
 
-- [confirmed] One member’s verified vote unlocks the whole guild for 24 hours on Free/Lite, 48 hours on Starter and 7 days on Basic. Plus requires no vote. Scope: server-wide TTS access. Source: user set Lite to daily voting, Starter to every two days and Basic to weekly voting. Updated: 2026-12-14.
+- [confirmed] The first 10 TTS messages per server skip voting and cost tokens normally. After that, one member’s verified vote unlocks the whole guild for 24 hours on Free/Lite, 48 hours on Starter and 7 days on Basic. Plus requires no vote. Scope: server-wide TTS access. Source: user set the plan intervals and approved letting new servers try 10 messages before voting. Updated: 2026-12-15.
 
 ## Marketing
 

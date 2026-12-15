@@ -105,7 +105,15 @@ test("guild votes unlock all members for the policy interval and survive a reloa
   const guild = {
     id: "500",
     policy: freeGuild,
+    settings: { logging: { message_count: 0 } },
   } as ExtendedClient["installedGuilds"][number];
+  for (const count of [0, 9]) {
+    guild.settings.logging.message_count = count;
+    assert.equal(await ensureVotingAccess(message, guild), true);
+  }
+  assert.equal(checks, 0);
+  assert.equal(writes, 0);
+  guild.settings.logging.message_count = 10;
   assert.equal(await ensureVotingAccess(message, guild), false);
   assert.match(JSON.stringify(replies.at(-1)), /24 hours/);
   vote = { votedAt: new Date(now) };

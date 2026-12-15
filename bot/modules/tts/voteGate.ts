@@ -13,6 +13,11 @@ import {
 } from "../../../supabase/models/guilds.ts";
 import { getTopGgApi } from "../topGg.ts";
 
+export function hasVoteFreeMessages(guild: DBGuildWithSettings): boolean {
+  const count = guild.settings.logging.message_count;
+  return Number.isSafeInteger(count) && count >= 0 && count < 10;
+}
+
 function voteInterval(guild: DBGuildWithSettings): number | null {
   const rules = guild.policy.filter(
     (rule) => rule.permission === "voteIntervalHours",
@@ -35,7 +40,7 @@ export async function canUseTtsAfterVoteCheck(
   guild: DBGuildWithSettings,
 ): Promise<boolean> {
   const hours = voteInterval(guild);
-  if (hours === null) return true;
+  if (hours === null || hasVoteFreeMessages(guild)) return true;
   if (isRecentVote(await getGuildLastVote(guild.id), hours)) return true;
   const topGgApi = getTopGgApi();
   if (!topGgApi) throw new Error("TOPGG_TOKEN is required to verify TTS votes");

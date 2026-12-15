@@ -1,6 +1,7 @@
-import type { TTSInput } from "../../types.ts";
+import type { ExtendedClient, TTSInput } from "../../types.ts";
 import invariant from "tiny-invariant";
-import type { ExtendedClient } from "../../types.ts";
+import type { DBGuildWithSettings } from "../../../supabase/models/guilds.ts";
+import { keyedQueue } from "../../helpers/keyedQueue.ts";
 import isValidTTS from "../../modules/tts/isValidTTS.ts";
 import { TTSInstance } from "../../modules/tts/TTSInstance.ts";
 import { setUpExtendedGuild } from "../../modules/startGuilds.ts";
@@ -12,6 +13,22 @@ import { getErrorMessage } from "../../helpers/errors.ts";
 import { refreshGuildState } from "../../modules/refreshGuildState.ts";
 import { replyToTtsMessage } from "./replyToTtsMessage.ts";
 import { ensureVotingAccess } from "./votingAccess.ts";
+import { hasVoteFreeMessages } from "../../modules/tts/voteGate.ts";
+
+async function playIfAllowed(
+  message: TTSInput,
+  guild: DBGuildWithSettings,
+  client: ExtendedClient,
+): Promise<void> {
+  if (hasReachedUsageLimit(guild)) {
+    await replyToTtsMessage(message, usageLimitReachedMessage(guild));
+    return;
+  }
+  if (!(await ensureVotingAccess(message, guild))) return;
+
+  const tts = await TTSInstance.create(message, guild, client);
+  await tts.run();
+}
 
 export async function handleTtsMessage(
   message: TTSInput,
@@ -33,15 +50,14 @@ export async function handleTtsMessage(
         await refreshGuildState(guild);
       }
 
-      if (hasReachedUsageLimit(guild)) {
-        await replyToTtsMessage(message, usageLimitReachedMessage(guild));
-        return;
+      // Two simultaneous requests must not both take the tenth message.
+      if (hasVoteFreeMessages(guild)) {
+        await keyedQueue.run(`tts:intro:${guild.id}`, () =>
+          playIfAllowed(message, guild, client),
+        );
+      } else {
+        await playIfAllowed(message, guild, client);
       }
-
-      if (!(await ensureVotingAccess(message, guild))) return;
-
-      const tts = await TTSInstance.create(message, guild, client);
-      await tts.run();
     } catch (error) {
       console.error("Error processing TTS message:", error);
       await replyToTtsMessage(
