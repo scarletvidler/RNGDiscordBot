@@ -10,6 +10,8 @@ Entry format:
 
 ## Communication
 
+- [confirmed] Offer Lerche’s usual voice on Free during setup. Ask “Use default voice?” with Yes and No buttons, then show described alternatives only if the admin chooses No. Scope: server voice setup. Source: user requested an explicit default choice and descriptions for the other voices. Updated: 2026-12-15.
+
 - [confirmed] Explain the top-level idea first, then talk through concepts clearly with complete wording, connected reasoning, and concrete examples. Do not sacrifice understanding for brevity. Follow the top-level introduction with a visualization for any long explanation. Scope: Lerche discussions and technical explanations; see the communication guidance in AGENTS.md. Source: user found the ABAC explanation unclear and explicitly requested clearer conceptual explanations and visuals for long explanations. Updated: 2026-11-28.
 
 - [confirmed] Keep Lerche’s server welcome and private welcome message warm, conversational and focused on getting started. Leave token limits and warnings to the existing usage notices. Scope: Discord server join messages. Source: the user found the welcome robotic and asked to leave limit warnings until tokens run low. Updated: 2026-12-14.

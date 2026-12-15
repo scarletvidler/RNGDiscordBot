@@ -6,7 +6,7 @@ Admins can set the default model and voice ID with:
 
 `/config-default-voice model: <model> voice-id: <voice ID>`
 
-The voice ID is optional. If omitted, Lerche uses the configured default voice for the selected provider. Start typing a voice name or ID in the voice option to see the available presets for that provider.
+Leave the voice ID blank to use Lerche’s usual voice on ElevenLabs or Hannah on Fish Audio. To find another voice, type a name, voice ID or description such as `gentle` in the voice option.
 
 Admins can choose from three male and three female preset voices for each provider on their plan. The default voice for both providers is female. Lerche uses the server's default voice for anyone who hasn't chosen a personal voice.
 
