@@ -510,6 +510,21 @@ export type Database = {
         Args: { app: string; entitlement: string }
         Returns: Json
       }
+      monetization_vote_earnings: {
+        Args: { guild: string }
+        Returns: number
+      }
+      monetization_claim_vote: {
+        Args: {
+          app: string
+          guild: string
+          voter: string
+          voted_at: string
+          expires_at: string
+          monthly_cap: number
+        }
+        Returns: Json
+      }
       monetization_get_guild_token_state: {
         Args: { guild: string }
         Returns: Json

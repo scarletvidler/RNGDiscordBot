@@ -17,153 +17,124 @@ import { Collection } from "discord.js";
 import speak from "../../../bot/commands/t.ts";
 import ClientInstance from "../../../bot/modules/ClientInstance.ts";
 import { TTSInstance } from "../../../bot/modules/tts/TTSInstance.ts";
-import {
-  freeGuild,
-  liteGuild,
-  starterGuild,
-  basicGuild,
-  plusGuild,
-} from "../../../bot/iam/policies.ts";
-import { ensureVotingAccess } from "../../../bot/events/messageCreate/votingAccess.ts";
+import { freeGuild, plusGuild } from "../../../bot/iam/policies.ts";
+import voteCommand from "../../../bot/commands/vote.ts";
 import { getTopGgApi } from "../../../bot/modules/topGg.ts";
 import isValidTTS from "../../../bot/modules/tts/isValidTTS.ts";
 
-test("guild votes unlock all members for the policy interval and survive a reload", async (t) => {
-  const now = Date.now();
-  t.mock.method(Date, "now", () => now);
+test("only a verified active vote can credit the requesting member’s server", async (t) => {
   const env = {
-    DEV_MODE: process.env.DEV_MODE,
+    CLIENT_ID: process.env.CLIENT_ID,
     TOPGG_TOKEN: process.env.TOPGG_TOKEN,
     SUPABASE_URL: process.env.SUPABASE_URL,
     SUPABASE_SECRET_KEY: process.env.SUPABASE_SECRET_KEY,
   };
   Object.assign(process.env, {
+    CLIENT_ID: "100",
     TOPGG_TOKEN: "test-vote-token",
     SUPABASE_URL: "https://example.supabase.co",
     SUPABASE_SECRET_KEY: "test-secret",
   });
-  delete process.env.DEV_MODE;
   t.after(() => {
     for (const [key, value] of Object.entries(env)) {
       if (value === undefined) delete process.env[key];
       else process.env[key] = value;
     }
   });
-  const votes = new Map<string, string>();
-  let writes = 0;
-  t.mock.method(getSupabaseAdmin()!, "from", (table: string) => {
-    assert.equal(table, "guilds");
-    let id = "";
-    let update: { last_tts_vote_at: string } | undefined;
-    const query = {
-      select: () => query,
-      eq: (key: string, value: string) => {
-        assert.equal(key, "id");
-        id = value;
-        return query;
-      },
-      update: (value: { last_tts_vote_at: string }) => {
-        update = value;
-        return query;
-      },
-      or: (filter: string) => {
-        assert.match(filter, /last_tts_vote_at.lt/);
-        return query;
-      },
-      abortSignal: () => {
-        if (update) {
-          writes++;
-          votes.set(id, update.last_tts_vote_at);
-          return Promise.resolve({ error: null });
-        }
-        return {
-          single: async () => ({
-            data: { last_tts_vote_at: votes.get(id) ?? null },
-            error: null,
-          }),
-        };
-      },
-    };
-    return query;
-  });
-  let checks = 0;
-  let vote: { votedAt: Date } | null = null;
-  let fail = false;
-  t.mock.method(getTopGgApi()!, "getVote", async () => {
-    checks++;
-    if (fail) throw new Error("Top.gg unavailable");
-    return vote;
-  });
-  const replies: unknown[] = [];
-  const message = {
-    author: { id: "first" },
-    client: { user: { id: "100" } },
-    reply: async (reply: unknown) => {
-      replies.push(reply);
-    },
-  } as unknown as TTSInput;
   const guild = {
     id: "500",
-    policy: freeGuild,
-    settings: { logging: { message_count: 0 } },
-  } as ExtendedClient["installedGuilds"][number];
-  for (const count of [0, 9]) {
-    guild.settings.logging.message_count = count;
-    assert.equal(await ensureVotingAccess(message, guild), true);
-  }
-  assert.equal(checks, 0);
-  assert.equal(writes, 0);
-  guild.settings.logging.message_count = 10;
-  assert.equal(await ensureVotingAccess(message, guild), false);
-  assert.match(JSON.stringify(replies.at(-1)), /24 hours/);
-  vote = { votedAt: new Date(now) };
-  assert.equal(await ensureVotingAccess(message, guild), true);
-  assert.equal(writes, 1);
-  const before = checks;
-  message.author = { id: "second" } as TTSInput["author"];
-  vote = null;
-  assert.equal(await ensureVotingAccess(message, { ...guild }), true);
-  assert.equal(
-    checks,
-    before,
-    "another member reuses persisted server vote without API lookup",
-  );
-  assert.equal(
-    await ensureVotingAccess(message, { ...guild, id: "501" }),
-    false,
-    "different server remains locked",
-  );
-  votes.set("500", new Date(Date.now() - 25 * 3600000).toISOString());
-  assert.equal(await ensureVotingAccess(message, guild), false);
-  for (const [policy, hours, duration] of [
-    [liteGuild, 24, /24 hours/],
-    [starterGuild, 48, /48 hours/],
-    [basicGuild, 168, /7 days/],
-  ] as const) {
-    guild.policy = policy;
-    votes.set("500", new Date(now - hours * 3600000 + 1).toISOString());
-    assert.equal(await ensureVotingAccess(message, guild), true);
-    votes.set("500", new Date(now - hours * 3600000).toISOString());
-    assert.equal(await ensureVotingAccess(message, guild), false);
-    assert.match(JSON.stringify(replies.at(-1)), duration);
-  }
-  guild.policy = plusGuild;
-  assert.equal(await ensureVotingAccess(message, guild), true);
-  guild.policy = freeGuild;
-  const checksBeforeDevelopmentMode = checks;
-  for (const value of ["true", "TRUE", " True "]) {
-    process.env.DEV_MODE = value;
-    assert.equal(await ensureVotingAccess(message, guild), true);
-  }
-  assert.equal(checks, checksBeforeDevelopmentMode);
-  for (const value of ["false", "FALSE", "", "yes"]) {
-    process.env.DEV_MODE = value;
-    assert.equal(await ensureVotingAccess(message, guild), false);
-  }
-  process.env.DEV_MODE = "false";
-  fail = true;
-  assert.equal(await ensureVotingAccess(message, guild), false);
-  assert.match(JSON.stringify(replies.at(-1)), /couldn't verify/);
+    settings: { logging: { token_balance: 0 } },
+  } as unknown as ExtendedClient["installedGuilds"][number];
+  const replies: string[] = [];
+  const interaction = {
+    id: "300",
+    guildId: guild.id,
+    applicationId: "100",
+    user: { id: "800" },
+    inCachedGuild: () => true,
+    deferReply: async () => {},
+    editReply: async (reply: string | { content: string }) => {
+      replies.push(typeof reply === "string" ? reply : reply.content);
+      return {
+        awaitMessageComponent: async ({
+          filter,
+        }: {
+          filter: (button: unknown) => boolean;
+        }) => {
+          const button = {
+            customId: "claim-vote:300",
+            user: interaction.user,
+            guildId: guild.id,
+            update: async () => {},
+          };
+          assert.equal(filter({ ...button, user: { id: "900" } }), false);
+          assert.equal(filter({ ...button, guildId: "501" }), false);
+          assert.equal(filter(button), true);
+          return button;
+        },
+      };
+    },
+  };
+  const run = () =>
+    voteCommand.execute(
+      interaction as unknown as ChatInputCommandInteraction,
+      ClientInstance,
+      guild,
+    );
+  const votedAt = new Date(Date.now() - 5000);
+  let expiresAt = new Date(Date.now() - 1000);
+  const checks: string[] = [];
+  t.mock.method(getTopGgApi()!, "getVote", async (id: string) => {
+    checks.push(id);
+    return { votedAt, expiresAt, weight: 2 };
+  });
+  const claims: unknown[] = [];
+  let earned = 0;
+  t.mock.method(getSupabaseAdmin()!, "rpc", (name: string, args: unknown) => ({
+    abortSignal: async () => {
+      if (name === "monetization_vote_earnings")
+        return { data: earned, error: null };
+      claims.push([name, args]);
+      return {
+        data: {
+          status: "credited",
+          state: {
+            id: guild.id,
+            token_limit: 100,
+            token_total_usage: 0,
+            token_balance: 100,
+          },
+        },
+        error: null,
+      };
+    },
+  }));
+  await run();
+  assert.equal(claims.length, 0);
+  assert.match(replies.at(-1)!, /active vote/);
+  expiresAt = new Date(Date.now() + 60_000);
+  await run();
+  assert.deepEqual(checks, ["800", "800"]);
+  assert.deepEqual(claims, [
+    [
+      "monetization_claim_vote",
+      {
+        app: "100",
+        guild: "500",
+        voter: "800",
+        voted_at: votedAt.toISOString(),
+        expires_at: expiresAt.toISOString(),
+        monthly_cap: 3000,
+      },
+    ],
+  ]);
+  assert.equal(guild.settings.logging.token_balance, 100);
+  assert.match(replies.at(-1)!, /added.*100/);
+  earned = 3000;
+  await run();
+  assert.match(replies.at(-1)!, /limit resets/);
+  assert.equal(checks.length, 2);
+  assert.equal(claims.length, 1);
 });
 
 test("listening channels and /t enforce guild isolation, roles and IAM length before speech", async (t) => {
@@ -172,13 +143,11 @@ test("listening channels and /t enforce guild isolation, roles and IAM length be
     CLIENT_ID: process.env.CLIENT_ID,
     SUPABASE_URL: process.env.SUPABASE_URL,
     SUPABASE_SECRET_KEY: process.env.SUPABASE_SECRET_KEY,
-    DEV_MODE: process.env.DEV_MODE,
   };
   Object.assign(process.env, {
     CLIENT_ID: "100",
     SUPABASE_URL: "https://example.supabase.co",
     SUPABASE_SECRET_KEY: "test-secret",
-    DEV_MODE: "true",
   });
   t.after(() => {
     ClientInstance.installedGuilds = previousGuilds;

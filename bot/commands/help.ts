@@ -9,6 +9,7 @@ const helpCommand: BotCommand = {
     await interaction.deferReply();
     const helpMessage = `
 **Hi! I'm Lerche, a Discord bot that can read messages aloud in voice channels.**
+- Use \`/vote\` to earn 100 bonus tokens for this server. Voting is optional.
 - You can join my how-to-use server here: https://discord.gg/XMznfREnuH
 - Thank you for using me! If you have any questions or need assistance, feel free ask for help on that server.
 `;

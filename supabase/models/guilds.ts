@@ -8,35 +8,6 @@ import type { IAM_Guild_Policy } from "../../bot/iam/objects.ts";
 
 export type DBGuild = Tables<"guilds">;
 
-export async function getGuildLastVote(
-  guildId: string,
-): Promise<string | null> {
-  const supabase = getSupabaseAdmin();
-  if (!supabase) throw new Error("Supabase client not initialized");
-  const { data, error } = await supabase
-    .from("guilds")
-    .select("last_tts_vote_at")
-    .eq("id", guildId)
-    .abortSignal(AbortSignal.timeout(12_000))
-    .single();
-  if (error) throw error;
-  return data.last_tts_vote_at;
-}
-
-export async function recordGuildVote(
-  guildId: string,
-  votedAt: string,
-): Promise<void> {
-  const supabase = getSupabaseAdmin();
-  if (!supabase) throw new Error("Supabase client not initialized");
-  const { error } = await supabase
-    .from("guilds")
-    .update({ last_tts_vote_at: votedAt })
-    .eq("id", guildId)
-    .or(`last_tts_vote_at.is.null,last_tts_vote_at.lt.${votedAt}`)
-    .abortSignal(AbortSignal.timeout(12_000));
-  if (error) throw error;
-}
 export type DBGuildTtsSettings = Tables<"guild_tts_settings">;
 export type DBGuildLogging = Tables<"guild_chat_logs">;
 export type DBGuildRuntimeState = Pick<

@@ -18,6 +18,45 @@ export interface GuildTokenOperation {
   state: GuildTokenState;
 }
 
+export const MONTHLY_VOTE_CAP = 3000;
+
+export async function getVoteEarnings(guildId: string) {
+  const supabase = getSupabaseAdmin();
+  if (!supabase) throw new Error("Supabase client not initialized");
+  const { data, error } = await supabase
+    .rpc("monetization_vote_earnings", { guild: guildId })
+    .abortSignal(AbortSignal.timeout(12_000));
+  if (error) throw error;
+  return data;
+}
+
+export async function claimVote(
+  guildId: string,
+  userId: string,
+  vote: { votedAt: Date; expiresAt: Date },
+) {
+  const supabase = getSupabaseAdmin();
+  if (!supabase) throw new Error("Supabase client not initialized");
+  const { data, error } = await supabase
+    .rpc("monetization_claim_vote", {
+      app: process.env.CLIENT_ID!,
+      guild: guildId,
+      voter: userId,
+      voted_at: vote.votedAt.toISOString(),
+      expires_at: vote.expiresAt.toISOString(),
+      monthly_cap: MONTHLY_VOTE_CAP,
+    })
+    .abortSignal(AbortSignal.timeout(12_000));
+  if (error) throw error;
+  const result = data as unknown as {
+    status: "credited" | "claimed" | "full";
+    state: GuildTokenState;
+  };
+  if (result?.state?.id !== guildId)
+    throw new Error("Invalid reward recipient");
+  return result;
+}
+
 export async function getGuildTokenState(
   guildId: string,
 ): Promise<GuildTokenState | null> {

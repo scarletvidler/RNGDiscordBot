@@ -4,7 +4,7 @@ import { DBGuildWithSettings } from "../../supabase/models/guilds.ts";
 export const TOKEN_WARNING_START = 100;
 const SUPPORT_GIF_URL = "https://c.tenor.com/Q70pTPV9w6YAAAAC/tenor.gif";
 const TOKEN_HELP =
-  "An admin can check your plan and balance with `/info-token-count`.\n\n[Compare plans](https://www.lerche.app/pricing) · [Open my Discord store](https://discord.com/discovery/applications/1511773768438251660/store)";
+  "Use `/vote` to earn bonus tokens for this server. An admin can check your plan and balance with `/info-token-count`.\n\n[Compare plans](https://www.lerche.app/pricing) · [Open my Discord store](https://discord.com/discovery/applications/1511773768438251660/store)";
 
 export function usageMessage(
   totalUsage: number,

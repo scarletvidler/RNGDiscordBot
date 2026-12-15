@@ -1293,8 +1293,66 @@ test("monthly plans, rollover and guild top-ups preserve token accounting", asyn
       await lite.grant();
       await lite.grant();
       assert.equal((await state(plus.guild)).token_balance, 108000);
-      const policy = await rpc("monetization_get_guild_policy", [app, plus.guild]);
+      const policy = await rpc("monetization_get_guild_policy", [
+        app,
+        plus.guild,
+      ]);
       assert.equal(policy.policy_name, "liteGuild");
+    },
+  );
+
+  await t.test(
+    "a vote credits one guild once and spending cannot reset its monthly cap",
+    async () => {
+      await db.exec("reset role");
+      await db.exec(
+        await readFile(
+          new URL(
+            "../../supabase/migrations/20261215000000_optional_vote_rewards.sql",
+            import.meta.url,
+          ),
+          "utf8",
+        ),
+      );
+      const guild = String(++sequence);
+      const other = String(++sequence);
+      await sql(
+        "insert into public.guilds(id,token_limit) values($1,0),($2,0)",
+        [guild, other],
+      );
+      const vote = new Date(Date.now() - 60_000).toISOString();
+      const expiry = new Date(Date.now() + 60_000).toISOString();
+      const claim = (voter: string, target = guild, end = expiry) =>
+        rpc("monetization_claim_vote", [app, target, voter, vote, end, 3000]);
+
+      await assert.rejects(claim("1", guild, vote), /expired vote/);
+      assert.equal((await claim("1")).state.token_balance, 100);
+      assert.equal((await claim("1")).status, "claimed");
+      assert.equal((await claim("1", other)).status, "claimed");
+      assert.equal((await state(other)).token_balance, 0);
+      await reserve(guild, "test-voice", 100);
+      await settle(guild, "test-voice", 80);
+      assert.equal((await state(guild)).token_balance, 20);
+      for (let i = 2; i <= 30; i++) {
+        assert.equal((await claim(String(i))).status, "credited");
+      }
+      assert.equal((await claim("31")).status, "full");
+      assert.equal((await state(guild)).token_balance, 2920);
+      await sql(
+        "update monetization.guild_token_grants set created_at=now()-interval '1 month' where guild_id=$1",
+        [guild],
+      );
+      assert.equal((await claim("31")).state.token_balance, 3020);
+      const paid = await fixture({
+        existingGuild: guild,
+        policyName: "plusGuild",
+        quantity: 100000,
+        rollover: 1,
+      });
+      await paid.grant();
+      assert.equal((await state(guild)).token_balance, 103020);
+      await sql("update public.guilds set is_banned=true where id=$1", [other]);
+      await assert.rejects(claim("32", other), /banned/);
     },
   );
 
@@ -1314,6 +1372,8 @@ test("monthly plans, rollover and guild top-ups preserve token accounting", asyn
           "select monetization.add_plan_allowance('100',null,1,'400',now(),now()+interval '1 month',1000,0)",
           "select public.monetization_grant_plan('100','1')",
           "select public.monetization_redeem_topup('100','1','2','400')",
+          "select public.monetization_claim_vote('100','400','1',now(),now()+interval '1 hour',3000)",
+          "select public.monetization_vote_earnings('400')",
           "select public.monetization_get_guild_token_state('400')",
           "select public.monetization_reserve_guild_tokens('400','x',1)",
           "select public.monetization_settle_guild_tokens('400','x',1)",
