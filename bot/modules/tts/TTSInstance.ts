@@ -174,13 +174,14 @@ export class TTSInstance {
         applyGuildTokenState(this.guild, generated.state);
         voiceInstance.player.playSoundFile(audio);
         voiceInstance.resetIdleCountdown();
+        const messageCount = await this.updateMessageCount();
 
         if (this.reply && !this.isCommand) {
           await this.updateReply("Message played in voice channel.");
         }
 
         if (
-          (await this.updateMessageCount()) % 100 === 0 &&
+          messageCount % 100 === 0 &&
           this.guild.has_active_subscription !== true
         ) {
           await this.channel.send(
