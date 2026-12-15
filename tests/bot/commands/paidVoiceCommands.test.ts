@@ -305,6 +305,7 @@ test("setup requires consent, saves only authorized channel lists and rolls back
       existingUpdates?: boolean;
       failSave?: boolean;
       blockedChannel?: string;
+      fixPermissionsOnRetry?: boolean;
       configure?: boolean;
       admin?: boolean;
     } = {},
@@ -339,6 +340,7 @@ test("setup requires consent, saves only authorized channel lists and rolls back
       ],
     };
     let channelReads = 0;
+    let blockedChannel = options.blockedChannel;
     const guild = {
       id: "500",
       roles: { cache: new Map() },
@@ -347,9 +349,10 @@ test("setup requires consent, saves only authorized channel lists and rolls back
           id: "bot",
           permissions,
           permissionsIn: (target: { id: string }) =>
-            target.id === options.blockedChannel
-              ? { toArray: () => [] }
-              : permissions,
+            target.id === blockedChannel ? { toArray: () => [] } : permissions,
+        },
+        fetchMe: async () => {
+          if (options.fixPermissionsOnRetry) blockedChannel = undefined;
         },
         fetch: async () => ({
           permissions: { has: () => options.admin !== false },
@@ -472,6 +475,7 @@ test("setup requires consent, saves only authorized channel lists and rolls back
     "mode=channel",
     "create-channel=existing",
     "channel=text,voice",
+    "confirm-channels",
     "updates:no",
     "model=elevenlabs:eleven_flash_v2_5",
     "default-voice:no",
@@ -484,6 +488,29 @@ test("setup requires consent, saves only authorized channel lists and rolls back
   assert.match(multiple.replies.at(-1)!, /<#text>, <#voice>/);
   assert.deepEqual(multiple.created, []);
 
+  const retried = await run(
+    [
+      "age:yes",
+      "everyone",
+      "mode=channel",
+      "create-channel=existing",
+      "channel=text",
+      "channel=text,voice",
+      "confirm-channels",
+      "confirm-channels",
+      "updates:no",
+      "model=elevenlabs:eleven_v3",
+      "default-voice:yes",
+      "confirm",
+    ],
+    { blockedChannel: "voice", fixPermissionsOnRetry: true },
+  );
+  assert.ok(
+    retried.replies.some((reply) => reply.includes("cannot use <#voice>")),
+  );
+  assert.deepEqual(writes.at(-1)!.tts_channel_ids, ["text", "voice"]);
+  assert.match(retried.replies.at(-1)!, /Lerche is ready/);
+
   let previousWrites = writes.length;
   const invalid = await run(
     [
@@ -492,7 +519,9 @@ test("setup requires consent, saves only authorized channel lists and rolls back
       "mode=channel",
       "create-channel=existing",
       "channel=text,voice",
+      "confirm-channels",
       "channel=text",
+      "confirm-channels",
       "updates:no",
       "model=elevenlabs:eleven_v3",
       "default-voice:yes",
