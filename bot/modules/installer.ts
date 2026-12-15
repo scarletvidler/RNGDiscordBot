@@ -560,46 +560,59 @@ async function askForChannels(
     return { create: true, channels: [] };
   }
 
-  let channelPrompt =
-    "Choose up to 25 text or voice channels whose chats Lerche should read. She must be able to view each channel, send messages, and read message history.";
+  const channelPrompt =
+    "Choose up to 25 text or voice channels for me to read from, then press **Confirm channels**.";
+  let selectedIds: string[] = [];
+  let problem = "";
   while (true) {
     const channelMenu = new ChannelSelectMenuBuilder()
       .setCustomId(`${id}:channel`)
       .setPlaceholder("Choose text or voice channels")
       .setChannelTypes(ChannelType.GuildText, ChannelType.GuildVoice)
-      .setMinValues(1)
-      .setMaxValues(25);
+      .setMinValues(0)
+      .setMaxValues(25)
+      .setDefaultChannels(selectedIds);
+    const confirm = new ButtonBuilder()
+      .setCustomId(`${id}:confirm-channels`)
+      .setLabel("Confirm channels")
+      .setStyle(ButtonStyle.Primary)
+      .setDisabled(selectedIds.length === 0);
     await interaction.editReply({
-      content: channelPrompt,
+      content: problem || channelPrompt,
       components: [
         new ActionRowBuilder<ChannelSelectMenuBuilder>().addComponents(
           channelMenu,
         ),
+        new ActionRowBuilder<ButtonBuilder>().addComponents(confirm),
       ],
     });
     const selection = await message.awaitMessageComponent({
       filter: (component) =>
         component.user.id === interaction.user.id &&
-        component.customId === `${id}:channel`,
+        (component.customId === `${id}:channel` ||
+          component.customId === `${id}:confirm-channels`),
       time: INSTALLER_TIMEOUT,
     });
-    if (!selection.isChannelSelectMenu()) {
-      throw new InstallerCancelled(
-        "Invalid channel selection; setup cancelled.",
-      );
-    }
     await selection.deferUpdate();
+    if (selection.isChannelSelectMenu()) {
+      selectedIds = [...new Set(selection.values)];
+      problem = "";
+      continue;
+    }
+    if (!selection.isButton() || !selectedIds.length) continue;
 
+    // Fetch fresh overrides so an admin can fix access and confirm again.
+    if (problem) await guild.members.fetchMe({ force: true });
+    const available = await guild.channels.fetch();
     const channels: (TextChannel | VoiceChannel)[] = [];
-    for (const channelId of new Set(selection.values)) {
-      const channel = await guild.channels.fetch(channelId);
+    for (const channelId of selectedIds) {
+      const channel = available.get(channelId);
       if (
         !channel ||
         (channel.type !== ChannelType.GuildText &&
           channel.type !== ChannelType.GuildVoice)
       ) {
-        channelPrompt =
-          "One of those channels is unavailable. Please select your listening channels again.";
+        problem = `I can’t find <#${channelId}>. Check my access or change your selection, then press **Confirm channels** again.`;
         break;
       }
       const result = await canLerchePerformAction(
@@ -608,12 +621,15 @@ async function askForChannels(
         channel,
       );
       if (!result.allowed) {
-        channelPrompt = `Lerche cannot use <#${channel.id}> because she is missing: **${result.missingPermissions.join(", ")}**. Fix its permissions or select your listening channels again.`;
+        const missing = result.missingPermissions.map((name) =>
+          name.replace(/([a-z])([A-Z])/g, "$1 $2"),
+        );
+        problem = `I cannot use <#${channel.id}> yet. Give me **${missing.join(", ")}** in that channel or remove it from the list, then press **Confirm channels** again.`;
         break;
       }
       channels.push(channel);
     }
-    if (channels.length && channels.length === selection.values.length)
+    if (channels.length === selectedIds.length)
       return { create: false, channels };
   }
 }
