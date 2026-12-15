@@ -12,6 +12,7 @@ import {
   PermissionFlagsBits,
   RoleSelectMenuBuilder,
   StringSelectMenuBuilder,
+  type StringSelectMenuInteraction,
   TextInputBuilder,
   TextInputStyle,
   type TextChannel,
@@ -128,20 +129,13 @@ export async function installer(
         );
     }
     const model = await askForModel(interaction, message, id, extendedGuild);
-    let requestedVoiceId = getDefaultVoiceId(model);
-    if (can(extendedGuild, selectVoice)) {
-      requestedVoiceId = await askForVoice(interaction, message, model, id);
-    } else {
-      requestedVoiceId = await askForPresetVoice(
-        interaction,
-        message,
-        model,
-        id,
-      );
-    }
-    const voiceId = isPresetVoice(model, requestedVoiceId)
-      ? requestedVoiceId
-      : await validateVoice(model, requestedVoiceId);
+    const voiceId = await askForVoice(
+      interaction,
+      message,
+      model,
+      id,
+      can(extendedGuild, selectVoice),
+    );
     const updatesSummary = wantsUpdates
       ? updatesChannel
         ? `<#${updatesChannel.id}>`
@@ -310,27 +304,46 @@ export async function installer(
   }
 }
 
-async function askForPresetVoice(
+async function askForVoice(
   interaction: ChatInputCommandInteraction,
   message: InstallerMessage,
   model: IAM_Voice_Module_Id,
   id: string,
+  allowCustom: boolean,
 ): Promise<string> {
+  const defaultId = getDefaultVoiceId(model);
+  const presets = getPresetVoices(model);
+  const defaultVoice = presets.find((voice) => voice.id === defaultId);
+  const useDefault = await askYesNo(
+    interaction,
+    message,
+    `${id}:default-voice`,
+    `**Use default voice?**\n${defaultVoice?.name ?? "Default"} · ${VOICE_MODULES[model].name}\n${defaultVoice?.description ?? ""}\n\nChoose **No** to pick another voice.`,
+    "Yes",
+    "No",
+  );
+  if (useDefault) return defaultId;
+
+  const alternatives = presets.filter((voice) => voice.id !== defaultId);
   const select = new StringSelectMenuBuilder()
     .setCustomId(`${id}:preset-voice`)
-    .setPlaceholder("Choose a preset voice")
+    .setPlaceholder("Choose a voice")
     .addOptions(
-      getPresetVoices(model).map(({ name, id: voiceId }) => ({
+      alternatives.map(({ name, id: voiceId, description }) => ({
         label: name,
         value: voiceId,
-        description:
-          voiceId === getDefaultVoiceId(model)
-            ? "Female default"
-            : "Included preset",
+        description,
       })),
     );
+  if (allowCustom) {
+    select.addOptions({
+      label: "Use a custom voice",
+      value: "custom",
+      description: "Enter a voice ID from the selected provider",
+    });
+  }
   await interaction.editReply({
-    content: `Choose a preset voice for **${VOICE_MODULES[model].name}**.`,
+    content: `Which voice should I use with **${VOICE_MODULES[model].name}**?`,
     components: [
       new ActionRowBuilder<StringSelectMenuBuilder>().addComponents(select),
     ],
@@ -343,8 +356,14 @@ async function askForPresetVoice(
   });
   if (!choice.isStringSelectMenu())
     throw new InstallerCancelled("Invalid voice selection; setup cancelled.");
+  const selected = choice.values[0];
+  if (allowCustom && selected === "custom") {
+    return askForCustomVoice(choice, model, id);
+  }
   await choice.deferUpdate();
-  return choice.values[0];
+  if (!alternatives.some((voice) => voice.id === selected))
+    throw new InstallerCancelled("Invalid voice selection; setup cancelled.");
+  return selected;
 }
 
 async function askYesNo(
@@ -647,50 +666,18 @@ async function askForModel(
   return model;
 }
 
-async function askForVoice(
-  interaction: ChatInputCommandInteraction,
-  message: InstallerMessage,
+async function askForCustomVoice(
+  trigger: StringSelectMenuInteraction,
   model: IAM_Voice_Module_Id,
   id: string,
 ): Promise<string> {
-  const button = new ButtonBuilder()
-    .setCustomId(`${id}:voice-open`)
-    .setLabel("Enter a custom voice ID")
-    .setStyle(ButtonStyle.Primary);
-  await interaction.editReply({
-    content: `Use Lerche’s default voice for **${VOICE_MODULES[model].name}**, or enter your own voice ID.`,
-    components: [
-      new ActionRowBuilder<ButtonBuilder>().addComponents(
-        new ButtonBuilder()
-          .setCustomId(`${id}:voice-default`)
-          .setLabel("Use Lerche’s default")
-          .setStyle(ButtonStyle.Primary),
-        button,
-      ),
-    ],
-  });
-  const trigger = await message.awaitMessageComponent({
-    filter: (component) =>
-      component.user.id === interaction.user.id &&
-      [`${id}:voice-open`, `${id}:voice-default`].includes(component.customId),
-    time: INSTALLER_TIMEOUT,
-  });
-  if (!trigger.isButton()) {
-    throw new InstallerCancelled("Invalid voice selection; setup cancelled.");
-  }
-
-  if (trigger.customId === `${id}:voice-default`) {
-    await trigger.deferUpdate();
-    return getDefaultVoiceId(model);
-  }
   const input = new TextInputBuilder()
     .setCustomId(`${id}:voice-id`)
     .setStyle(TextInputStyle.Short)
-    .setRequired(true)
-    .setValue(getDefaultVoiceId(model));
+    .setRequired(true);
   const modal = new ModalBuilder()
     .setCustomId(`${id}:voice-modal`)
-    .setTitle("Choose the default voice")
+    .setTitle("Use a custom voice")
     .addLabelComponents(
       new LabelBuilder()
         .setLabel("Voice ID")
@@ -701,12 +688,15 @@ async function askForVoice(
 
   const submission = await trigger.awaitModalSubmit({
     filter: (modalInteraction) =>
-      modalInteraction.user.id === interaction.user.id &&
+      modalInteraction.user.id === trigger.user.id &&
       modalInteraction.customId === `${id}:voice-modal`,
     time: INSTALLER_TIMEOUT,
   });
   await submission.deferUpdate();
-  return submission.fields.getTextInputValue(`${id}:voice-id`).trim();
+  const voiceId = submission.fields.getTextInputValue(`${id}:voice-id`).trim();
+  return isPresetVoice(model, voiceId)
+    ? voiceId
+    : validateVoice(model, voiceId);
 }
 
 async function validateVoice(
@@ -748,6 +738,8 @@ async function askForConfirmation(
     : channelChoice?.create
       ? "Create a new **Lerche TTS** channel"
       : channelChoice?.channels.map((channel) => `<#${channel.id}>`).join(", ");
+  const preset = getPresetVoices(model).find((voice) => voice.id === voiceId);
+  const voiceName = preset?.name ?? `\`${voiceId}\``;
   const confirm = new ButtonBuilder()
     .setCustomId(`${id}:confirm`)
     .setLabel("Confirm setup")
@@ -764,7 +756,7 @@ async function askForConfirmation(
       `Allowed users: ${formatRole(guild, roleId)}`,
       `Mode/channels: ${mode}`,
       `Default model: **${VOICE_MODULES[model].name}**`,
-      `Default voice ID: \`${voiceId}\``,
+      `Server voice: ${voiceName}`,
     ].join("\n"),
     components: [
       new ActionRowBuilder<ButtonBuilder>().addComponents(confirm, cancel),

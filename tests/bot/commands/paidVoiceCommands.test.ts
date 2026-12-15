@@ -450,11 +450,11 @@ test("setup requires consent, saves only authorized channel lists and rolls back
     "mode=prefix",
     "updates:yes",
     "model=elevenlabs:eleven_v3",
-    "preset-voice=6WwXjDDEMyNmFG95zycZ",
+    "default-voice:yes",
     "confirm",
   ]);
   assert.equal(writes.at(-1)!.tts_model, "elevenlabs:eleven_v3");
-  assert.equal(writes.at(-1)!.default_voice_id, "6WwXjDDEMyNmFG95zycZ");
+  assert.equal(writes.at(-1)!.default_voice_id, "cgSgspJ2msm6clMCkdW9");
   assert.deepEqual(success.created, ["new-0"]);
   assert.deepEqual(success.deleted, []);
   assert.equal(writes.at(-1)!.confirmed_18_plus_only, true);
@@ -474,10 +474,12 @@ test("setup requires consent, saves only authorized channel lists and rolls back
     "channel=text,voice",
     "updates:no",
     "model=elevenlabs:eleven_flash_v2_5",
+    "default-voice:no",
     "preset-voice=OZ0L6eISlOejga3XjDFt",
     "confirm",
   ]);
   assert.equal(writes.at(-1)!.tts_model, "elevenlabs:eleven_flash_v2_5");
+  assert.equal(writes.at(-1)!.default_voice_id, "OZ0L6eISlOejga3XjDFt");
   assert.deepEqual(writes.at(-1)!.tts_channel_ids, ["text", "voice"]);
   assert.match(multiple.replies.at(-1)!, /<#text>, <#voice>/);
   assert.deepEqual(multiple.created, []);
@@ -493,7 +495,7 @@ test("setup requires consent, saves only authorized channel lists and rolls back
       "channel=text",
       "updates:no",
       "model=elevenlabs:eleven_v3",
-      "preset-voice=OZ0L6eISlOejga3XjDFt",
+      "default-voice:yes",
       "cancel",
     ],
     { blockedChannel: "voice" },
@@ -531,7 +533,7 @@ test("setup requires consent, saves only authorized channel lists and rolls back
       "create-channel=create",
       "updates:yes",
       "model=elevenlabs:eleven_v3",
-      "preset-voice=OZ0L6eISlOejga3XjDFt",
+      "default-voice:yes",
       "confirm",
     ],
     { existingUpdates: true, failSave: true },
@@ -551,12 +553,14 @@ test("setup requires consent, saves only authorized channel lists and rolls back
       "mode=prefix",
       "updates:no",
       "model=elevenlabs:eleven_v3",
-      "preset-voice=OZ0L6eISlOejga3XjDFt",
+      "default-voice:no",
+      "preset-voice=6WwXjDDEMyNmFG95zycZ",
       "confirm",
     ],
     { existingUpdates: true },
   );
   assert.deepEqual(skipped.created, []);
+  assert.equal(writes.at(-1)!.default_voice_id, "6WwXjDDEMyNmFG95zycZ");
   assert.equal(writes.at(-1)!.updates_channel_id, "existing");
   assert.match(skipped.replies.at(-1)!, /Lerche is ready/);
   assert.equal(eleven.mock.callCount(), 0);
