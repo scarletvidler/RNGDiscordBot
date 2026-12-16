@@ -19,13 +19,15 @@ import ClientInstance from "../../../bot/modules/ClientInstance.ts";
 import { TTSInstance } from "../../../bot/modules/tts/TTSInstance.ts";
 import { freeGuild, plusGuild } from "../../../bot/iam/policies.ts";
 import voteCommand from "../../../bot/commands/vote.ts";
-import { getTopGgApi } from "../../../bot/modules/topGg.ts";
+import { Api as TopGgApi } from "@top-gg/sdk";
+import { betaBotId, getTopGgApi } from "../../../bot/modules/topGg.ts";
 import isValidTTS from "../../../bot/modules/tts/isValidTTS.ts";
 
 test("only a verified active vote can credit the requesting member’s server", async (t) => {
   const env = {
     CLIENT_ID: process.env.CLIENT_ID,
     TOPGG_TOKEN: process.env.TOPGG_TOKEN,
+    TOPGG_VOTE_TEST_TOKEN: process.env.TOPGG_VOTE_TEST_TOKEN,
     SUPABASE_URL: process.env.SUPABASE_URL,
     SUPABASE_SECRET_KEY: process.env.SUPABASE_SECRET_KEY,
   };
@@ -52,6 +54,7 @@ test("only a verified active vote can credit the requesting member’s server", 
     applicationId: "100",
     user: { id: "800" },
     inCachedGuild: () => true,
+    reply: async ({ content }: { content: string }) => replies.push(content),
     deferReply: async () => {},
     editReply: async (reply: string | { content: string }) => {
       replies.push(typeof reply === "string" ? reply : reply.content);
@@ -135,6 +138,29 @@ test("only a verified active vote can credit the requesting member’s server", 
   assert.match(replies.at(-1)!, /limit resets/);
   assert.equal(checks.length, 2);
   assert.equal(claims.length, 1);
+
+  process.env.CLIENT_ID = interaction.applicationId = betaBotId;
+  process.env.TOPGG_VOTE_TEST_TOKEN = "test-only";
+  assert.equal(getTopGgApi(), undefined, "beta cannot send server counts");
+  earned = 0;
+  const betaCheck = t.mock.method(
+    TopGgApi.prototype,
+    "getVote",
+    async (id: string) => {
+      checks.push(id);
+      return { votedAt, expiresAt, weight: 1 };
+    },
+  );
+  await run();
+  assert.match(replies.at(-1)!, /only available to Lerche’s owner/);
+  assert.equal(betaCheck.mock.callCount(), 0);
+  assert.equal(claims.length, 1);
+  interaction.user.id = ClientInstance.ownerId;
+  await run();
+  assert.equal(checks.at(-1), ClientInstance.ownerId);
+  assert.equal(betaCheck.mock.callCount(), 1);
+  assert.equal(claims.length, 2);
+  assert.match(replies.at(-1)!, /added.*100/);
 });
 
 test("listening channels and /t enforce guild isolation, roles and IAM length before speech", async (t) => {

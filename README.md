@@ -145,6 +145,12 @@ the configured Lerche project to verify the member's active vote. A missing
 token or a Top.gg outage only affects rewards and server reporting. TTS works
 independently of Top.gg.
 
+On Lerche TTS (Beta), only the bot owner can test an existing Lerche vote.
+Set `TOPGG_VOTE_TEST_TOKEN` on the beta service as a Railway reference to
+Lerche's project token. Keep `TOPGG_TOKEN` unset there. The beta command
+checks the owner's active vote and credits the beta database. It offers
+no voting link and never reports beta server counts to the live listing.
+
 Apply the optional vote rewards migration before deploying the command.
 One vote earns 100 shared tokens in one server. The bot sets the monthly
 cap in `MONTHLY_VOTE_CAP` in [guildTokens.ts](supabase/models/guildTokens.ts)

@@ -7,13 +7,14 @@ import {
   SlashCommandBuilder,
 } from "discord.js";
 import { setTimeout as delay } from "node:timers/promises";
+import { Api as TopGgApi } from "@top-gg/sdk";
 import {
   claimVote,
   getVoteEarnings,
   MONTHLY_VOTE_CAP,
 } from "../../supabase/models/guildTokens.ts";
 import { applyGuildTokenState } from "../modules/refreshGuildState.ts";
-import { getTopGgApi } from "../modules/topGg.ts";
+import { betaBotId, getTopGgApi } from "../modules/topGg.ts";
 import type { BotCommand } from "../types.ts";
 
 const limitReached =
@@ -23,12 +24,23 @@ const command: BotCommand = {
   data: new SlashCommandBuilder()
     .setName("vote")
     .setDescription(
-      "Vote for Lerche on Top.gg and claim 100 bonus tokens for this server.",
+      process.env.CLIENT_ID === betaBotId
+        ? "Owner only. Test an existing Lerche vote against the beta balance."
+        : "Vote for Lerche on Top.gg and claim 100 bonus tokens for this server.",
     ),
-  async execute(interaction, _client, guild) {
+  async execute(interaction, client, guild) {
     if (!interaction.inCachedGuild() || interaction.guildId !== guild.id)
       return;
-    const api = getTopGgApi();
+    const beta = interaction.applicationId === betaBotId;
+    if (beta && interaction.user.id !== client.ownerId) {
+      await interaction.reply({
+        content: "Vote testing on beta is only available to Lerche’s owner.",
+        flags: MessageFlags.Ephemeral,
+      });
+      return;
+    }
+    const testToken = process.env.TOPGG_VOTE_TEST_TOKEN?.trim();
+    const api = beta && testToken ? new TopGgApi(testToken) : getTopGgApi();
     if (!api) {
       await interaction.reply({
         content:
@@ -50,18 +62,25 @@ const command: BotCommand = {
     }
 
     const id = `claim-vote:${interaction.id}`;
-    const buttons = new ActionRowBuilder<ButtonBuilder>().addComponents(
-      new ButtonBuilder()
-        .setLabel("Vote on Top.gg")
-        .setStyle(ButtonStyle.Link)
-        .setURL(`https://top.gg/bot/${interaction.applicationId}/vote`),
+    const buttons = new ActionRowBuilder<ButtonBuilder>();
+    if (!beta) {
+      buttons.addComponents(
+        new ButtonBuilder()
+          .setLabel("Vote on Top.gg")
+          .setStyle(ButtonStyle.Link)
+          .setURL(`https://top.gg/bot/${interaction.applicationId}/vote`),
+      );
+    }
+    buttons.addComponents(
       new ButtonBuilder()
         .setCustomId(id)
         .setLabel("Claim 100 tokens")
         .setStyle(ButtonStyle.Primary),
     );
     const message = await interaction.editReply({
-      content: `Vote for me on Top.gg, then press **Claim 100 tokens** here while your vote is active. Each vote can help one server.\n\nThis server has earned **${earned.toLocaleString("en-US")} of ${MONTHLY_VOTE_CAP.toLocaleString("en-US")} bonus tokens** this month (UTC). Everyone shares them. Voting is optional.`,
+      content: beta
+        ? "Test your existing Lerche vote. This claim only affects this server’s beta balance."
+        : `Vote for me on Top.gg, then press **Claim 100 tokens** here while your vote is active. Each vote can help one server.\n\nThis server has earned **${earned.toLocaleString("en-US")} of ${MONTHLY_VOTE_CAP.toLocaleString("en-US")} bonus tokens** this month (UTC). Everyone shares them. Voting is optional.`,
       components: [buttons],
     });
     const claim = await message
