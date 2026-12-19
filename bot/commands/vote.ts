@@ -11,19 +11,20 @@ import {
   claimVote,
   getVoteEarnings,
   MONTHLY_VOTE_CAP,
+  VOTE_REWARD,
 } from "../../supabase/models/guildTokens.ts";
 import { applyGuildTokenState } from "../modules/refreshGuildState.ts";
 import { getTopGgApi } from "../modules/topGg.ts";
 import type { BotCommand } from "../types.ts";
 
 const limitReached =
-  "This server has earned all its bonus tokens for this month. The limit resets on the first at midnight UTC.";
+  "This server can’t claim another vote reward this month. The limit resets on the first at midnight UTC.";
 
 const command: BotCommand = {
   data: new SlashCommandBuilder()
     .setName("vote")
     .setDescription(
-      "Vote for Lerche on Top.gg and claim 100 bonus tokens for this server.",
+      `Vote for Lerche on Top.gg and claim ${VOTE_REWARD} bonus tokens for this server.`,
     ),
   async execute(interaction, _client, guild) {
     if (!interaction.inCachedGuild() || interaction.guildId !== guild.id)
@@ -40,7 +41,7 @@ const command: BotCommand = {
 
     await interaction.deferReply({ flags: MessageFlags.Ephemeral });
     const earned = await getVoteEarnings(guild.id).catch(() => null);
-    if (earned === null || earned >= MONTHLY_VOTE_CAP) {
+    if (earned === null || earned + VOTE_REWARD > MONTHLY_VOTE_CAP) {
       await interaction.editReply(
         earned === null
           ? "I couldn’t check this server’s rewards. Please try again in a moment."
@@ -57,11 +58,11 @@ const command: BotCommand = {
         .setURL(`https://top.gg/bot/${interaction.applicationId}/vote`),
       new ButtonBuilder()
         .setCustomId(id)
-        .setLabel("Claim 100 tokens")
+        .setLabel(`Claim ${VOTE_REWARD} tokens`)
         .setStyle(ButtonStyle.Primary),
     );
     const message = await interaction.editReply({
-      content: `Vote for me on Top.gg, then press **Claim 100 tokens** here while your vote is active. Each vote can help one server.\n\nThis server has earned **${earned.toLocaleString("en-US")} of ${MONTHLY_VOTE_CAP.toLocaleString("en-US")} bonus tokens** this month (UTC). Everyone shares them. Voting is optional.`,
+      content: `Vote for me on Top.gg, then press **Claim ${VOTE_REWARD} tokens** here while your vote is active. Each vote can help one server.\n\nThis server has earned **${earned.toLocaleString("en-US")} of ${MONTHLY_VOTE_CAP.toLocaleString("en-US")} bonus tokens** this month (UTC). Everyone shares them. Voting is optional.`,
       components: [buttons],
     });
     const claim = await message
@@ -110,7 +111,7 @@ const command: BotCommand = {
           content =
             "You’ve already claimed this vote. Each vote can reward one server once.";
         } else {
-          content = `Thanks for voting! I added **100 Lerche Tokens** to this server. You now have **${state.token_balance.toLocaleString("en-US")}** available to share.`;
+          content = `Thanks for voting! I added **${VOTE_REWARD} Lerche Tokens** to this server. You now have **${state.token_balance.toLocaleString("en-US")}** available to share.`;
         }
       }
     } catch {

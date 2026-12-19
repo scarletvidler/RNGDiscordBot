@@ -100,9 +100,9 @@ test("only a verified active vote can credit the requesting member’s server", 
           status: "credited",
           state: {
             id: guild.id,
-            token_limit: 100,
+            token_limit: 200,
             token_total_usage: 0,
-            token_balance: 100,
+            token_balance: 200,
           },
         },
         error: null,
@@ -128,9 +128,9 @@ test("only a verified active vote can credit the requesting member’s server", 
       },
     ],
   ]);
-  assert.equal(guild.settings.logging.token_balance, 100);
-  assert.match(replies.at(-1)!, /added.*100/);
-  earned = 3000;
+  assert.equal(guild.settings.logging.token_balance, 200);
+  assert.match(replies.at(-1)!, /added.*200/);
+  earned = 2900; // A previous 100-token claim leaves too little room for another vote.
   await run();
   assert.match(replies.at(-1)!, /limit resets/);
   assert.equal(checks.length, 2);

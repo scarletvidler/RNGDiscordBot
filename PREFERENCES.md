@@ -58,7 +58,7 @@ Entry format:
 
 - [confirmed] Attach the resolved policy directly to DBGuildWithSettings on loading and changes. Commands and playback should read can(guild, check) directly; use the existing shared guild refresh for expiry, without a separate IAM guild cache, PlanAccess wrapper, or derived permission flags. Scope: guild feature access; supersedes the earlier featureCheck and separate policy-cache designs. Source: user rejected guildPolicy/planAccess indirection and approved attaching the policy to the loaded guild object. Updated: 2026-11-29.
 
-- [confirmed] Voting is optional on every plan. Each verified Top.gg vote can give one server 100 shared Lerche Tokens, up to 3,000 bonus tokens per server per calendar month. Scope: TTS access and vote rewards. Source: user approved replacing mandatory voting with bonus tokens and chose a 30-vote monthly cap. Updated: 2026-12-15.
+- [confirmed] Voting is optional on every plan. Each verified Top.gg vote can give one server 200 shared Lerche Tokens, up to 3,000 bonus tokens per server per calendar month (15 votes). Scope: TTS access and vote rewards. Source: user chose a 3,000-token cap and later doubled the reward per vote to 200. Updated: 2026-12-19.
 
 ## Marketing
 

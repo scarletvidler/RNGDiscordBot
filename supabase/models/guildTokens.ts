@@ -18,6 +18,7 @@ export interface GuildTokenOperation {
   state: GuildTokenState;
 }
 
+export const VOTE_REWARD = 200;
 export const MONTHLY_VOTE_CAP = 3000;
 
 export async function getVoteEarnings(guildId: string) {

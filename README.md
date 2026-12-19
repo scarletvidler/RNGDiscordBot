@@ -145,8 +145,8 @@ the configured Lerche project to verify the member's active vote. A missing
 token or a Top.gg outage only affects rewards and server reporting. TTS works
 independently of Top.gg.
 
-Apply the optional vote rewards migration before deploying the command.
-One vote earns 100 shared tokens in one server. The bot sets the monthly
+Apply the vote rewards migrations before deploying the command.
+One vote earns 200 shared tokens in one server. The bot sets the monthly
 cap in `MONTHLY_VOTE_CAP` in [guildTokens.ts](supabase/models/guildTokens.ts)
 (default 3,000). The database counts claimed tokens by UTC calendar month,
 including tokens already spent. See [plans and tokens](docs/how-to/10-plans-and-tokens.md).
