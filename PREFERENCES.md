@@ -10,11 +10,13 @@ Entry format:
 
 ## Communication
 
-- [confirmed] Never link users to Lerche’s repository. Keep the private `/privacy` reply to [Read the privacy policy](https://www.lerche.app/privacy) with no preview. Scope: all public Lerche messages and links. Source: user corrected the policy link in PR #3. Updated: 2026-12-19.
+- [confirmed] Never link users to Lerche’s repository. Use https://www.lerche.app/privacy for the privacy policy. Scope: all public Lerche messages and links. Source: user corrected the policy link in PR #3. Updated: 2026-12-19.
 
 - [confirmed] Keep Discord replies conversational and easy to read. Say “contact our support team” when someone needs help. Scope: Lerche’s Discord commands. Source: user asked for plain language in /privacy and corrected “contact the maintainers”. Updated: 2026-12-19.
 
-- [confirmed] Offer Lerche’s usual voice on Free during setup. Ask “Use default voice?” with Yes and No buttons, then show described alternatives only if the admin chooses No. Scope: server voice setup. Source: user requested an explicit default choice and descriptions for the other voices. Updated: 2026-12-15.
+- [confirmed] Skip voice selection in `/tts-install`. Start with Lerche’s usual voice on ElevenLabs or the provider default on Fish Audio. Keep voice choices available through `/config-default-voice` and personal voice commands. Scope: server voice setup. Source: user removed the “Use default voice?” question from setup only. Updated: 2026-12-19.
+
+- [confirmed] Keep privacy information out of `/tts-install`. The private `/privacy` reply should contain only [Read the privacy policy](https://www.lerche.app/privacy), without a preview. Scope: Discord setup and privacy commands. Source: user requested a link-only reply and no privacy text during setup. Updated: 2026-12-19.
 
 - [confirmed] Explain the top-level idea first, then talk through concepts clearly with complete wording, connected reasoning, and concrete examples. Do not sacrifice understanding for brevity. Follow the top-level introduction with a visualization for any long explanation. Scope: Lerche discussions and technical explanations; see the communication guidance in AGENTS.md. Source: user found the ABAC explanation unclear and explicitly requested clearer conceptual explanations and visuals for long explanations. Updated: 2026-11-28.
 
@@ -62,7 +64,7 @@ Entry format:
 
 - [confirmed] Attach the resolved policy directly to DBGuildWithSettings on loading and changes. Commands and playback should read can(guild, check) directly; use the existing shared guild refresh for expiry, without a separate IAM guild cache, PlanAccess wrapper, or derived permission flags. Scope: guild feature access; supersedes the earlier featureCheck and separate policy-cache designs. Source: user rejected guildPolicy/planAccess indirection and approved attaching the policy to the loaded guild object. Updated: 2026-11-29.
 
-- [confirmed] Voting is optional on every plan. Each verified Top.gg vote can give one server 100 shared Lerche Tokens, up to 3,000 bonus tokens per server per calendar month. Scope: TTS access and vote rewards. Source: user approved replacing mandatory voting with bonus tokens and chose a 30-vote monthly cap. Updated: 2026-12-15.
+- [confirmed] Voting is optional on every plan. Each verified Top.gg vote can give one server 200 shared Lerche Tokens, up to 3,000 bonus tokens per server per calendar month (15 votes). Scope: TTS access and vote rewards. Source: user chose a 3,000-token cap and later doubled the reward per vote to 200. Updated: 2026-12-19.
 
 ## Marketing
 

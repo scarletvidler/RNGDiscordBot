@@ -1,4 +1,5 @@
 import type { Guild } from "discord.js";
+import { setGuildLeftAt } from "../../../supabase/models/guilds.ts";
 import type { BotEvent, ExtendedClient } from "../../types.ts";
 import { registerGuildCommands } from "./registerCommands.ts";
 import {
@@ -18,6 +19,9 @@ const event: BotEvent<[Guild, ExtendedClient]> = {
         `Joined guild: ${guild.name} (ID: ${guild.id}), owner: ${guild.ownerId})`,
       );
       scheduleTopGgStatsUpdate(extendedClient);
+      await setGuildLeftAt(guild.id, null).catch((error) => {
+        console.error(`Failed to clear left_at for guild ${guild.id}`, error);
+      });
 
       const user = await APIGetUserByGuild(guild);
       if (!user) return;

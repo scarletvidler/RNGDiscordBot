@@ -60,7 +60,7 @@ export async function sendWelcomeMessageToOwner(
     await user.send(
       [
         `Hey! 👋 I’ve just joined **${escapeMarkdown(guild.name)}**. Thanks for having me!`,
-        "Run `/tts-install` in your server and I’ll walk you through picking my voice and choosing which messages I read aloud.",
+        "Run `/tts-install` in your server and I’ll walk you through choosing who can use TTS and which messages I read aloud.",
         "You’ll get to review everything before I save it.",
         supportLink,
       ].join("\n\n"),

@@ -1,6 +1,5 @@
 import { MessageFlags, SlashCommandBuilder } from "discord.js";
 import type { BotCommand } from "../types.ts";
-import { PRIVACY_POLICY_URL } from "../modules/privacy.ts";
 
 const command: BotCommand = {
   data: new SlashCommandBuilder()
@@ -8,7 +7,7 @@ const command: BotCommand = {
     .setDescription("Read Lerche’s privacy policy."),
   async execute(interaction) {
     await interaction.reply({
-      content: `[Read the privacy policy](${PRIVACY_POLICY_URL})`,
+      content: "[Read the privacy policy](https://www.lerche.app/privacy)",
       flags: MessageFlags.Ephemeral | MessageFlags.SuppressEmbeds,
       allowedMentions: { parse: [] },
     });

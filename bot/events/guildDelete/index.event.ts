@@ -1,4 +1,4 @@
-import { setLeftAtForDBGuild } from "../../../supabase/models/guilds.ts";
+import { setGuildLeftAt } from "../../../supabase/models/guilds.ts";
 import { BotEvent } from "../../types.ts";
 import type { ExtendedClient } from "../../types.ts";
 import type { Guild } from "discord.js";
@@ -11,7 +11,7 @@ const event: BotEvent<[Guild, ExtendedClient]> = {
         `Left guild: ${guild.name} (ID: ${guild.id}), owner: ${guild.ownerId})`,
       );
       scheduleTopGgStatsUpdate(extendedClient);
-      await setLeftAtForDBGuild(guild.id);
+      await setGuildLeftAt(guild.id, new Date().toISOString());
       // Remove the voice connection for this guild if it exists
       const voiceInstance = extendedClient.activeVoiceConnections.get(guild.id);
       if (voiceInstance) {

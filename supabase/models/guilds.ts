@@ -243,12 +243,17 @@ export async function deleteDBGuild(guildId: string): Promise<void> {
   if (error) throw error;
 }
 
-export async function setLeftAtForDBGuild(guildId: string): Promise<void> {
+export async function setGuildLeftAt(
+  guildId: string,
+  leftAt: string | null,
+): Promise<void> {
   const supabase = getSupabaseAdmin();
   if (!supabase) throw new Error("Supabase client not initialized");
-  try {
-    await DBupdateGuild({ id: guildId, left_at: new Date().toISOString() });
-  } catch (error) {
-    throw error;
-  }
+  const update = supabase
+    .from("guilds")
+    .update({ left_at: leftAt })
+    .eq("id", guildId);
+  if (leftAt === null) update.not("left_at", "is", null);
+  const { error } = await update.abortSignal(AbortSignal.timeout(12_000));
+  if (error) throw error;
 }

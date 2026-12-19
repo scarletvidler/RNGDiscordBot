@@ -5,6 +5,8 @@ import { canGuildUseLerche } from "../../../bot/modules/canGuildUseLerche.ts";
 import { executeCommandSafely } from "../../../bot/events/interactionCreate/executeCommand.ts";
 import { ensureCommandPermissions } from "../../../bot/events/interactionCreate/permissions.ts";
 import messageEvent from "../../../bot/events/messageCreate/index.event.ts";
+import { handleTtsMessage } from "../../../bot/events/messageCreate/tts.ts";
+import togglePrefix from "../../../bot/commands/toggle-t-prefix.ts";
 import grantSubscription from "../../../bot/commands/super-admin/sa-grant-subscription.ts";
 import grantLifetimeFeatures from "../../../bot/commands/super-admin/sa-grant-lifetime-features.ts";
 import type {
@@ -104,9 +106,9 @@ test("only a verified active vote can credit the requesting member’s server", 
           status: "credited",
           state: {
             id: guild.id,
-            token_limit: 100,
+            token_limit: 200,
             token_total_usage: 0,
-            token_balance: 100,
+            token_balance: 200,
           },
         },
         error: null,
@@ -132,9 +134,9 @@ test("only a verified active vote can credit the requesting member’s server", 
       },
     ],
   ]);
-  assert.equal(guild.settings.logging.token_balance, 100);
-  assert.match(replies.at(-1)!, /added.*100/);
-  earned = 3000;
+  assert.equal(guild.settings.logging.token_balance, 200);
+  assert.match(replies.at(-1)!, /added.*200/);
+  earned = 2900; // A previous 100-token claim leaves too little room for another vote.
   await run();
   assert.match(replies.at(-1)!, /limit resets/);
   assert.equal(checks.length, 2);
@@ -161,7 +163,7 @@ test("only a verified active vote can credit the requesting member’s server", 
   assert.equal(checks.at(-1), ClientInstance.ownerId);
   assert.equal(betaCheck.mock.callCount(), 1);
   assert.equal(claims.length, 2);
-  assert.match(replies.at(-1)!, /added.*100/);
+  assert.match(replies.at(-1)!, /added.*200/);
 });
 
 test("listening channels and /t enforce guild isolation, roles and IAM length before speech", async (t) => {
@@ -235,6 +237,7 @@ test("listening channels and /t enforce guild isolation, roles and IAM length be
       voice: { channelId: "650", channel: { id: "650" } },
     },
     inCachedGuild: () => true,
+    reply: async (reply: { content: string }) => replies.push(reply.content),
     deferReply: async () => {},
     editReply: async (reply: string | { content: string }) => {
       replies.push(typeof reply === "string" ? reply : reply.content);
@@ -274,6 +277,7 @@ test("listening channels and /t enforce guild isolation, roles and IAM length be
       guild,
     );
   const message = {
+    id: "901",
     guildId: "500",
     guild: interaction.guild,
     channel: { id: "600", name: "tts" },
@@ -326,6 +330,9 @@ test("listening channels and /t enforce guild isolation, roles and IAM length be
   await execute();
   assert.match(replies.pop()!, /role required/);
   roles.set("700", { name: "Speaker" });
+  text = "skip this LiGnOrE";
+  await execute();
+  assert.match(replies.pop()!, /skipped/);
   text = "a".repeat(301);
   await execute();
   assert.match(replies.pop()!, /maximum length of 300/);
@@ -348,6 +355,70 @@ test("listening channels and /t enforce guild isolation, roles and IAM length be
   assert.match(replies[0], /Hello everyone/);
   assert.match(replies.at(-1)!, /another voice channel/);
   assert.equal(replies.length, 2);
+
+  client.activeVoiceConnections.clear();
+  guild.settings.tts.room_prefix_enabled = false;
+  guild.settings.tts.tts_channel_ids = ["600"];
+  t.mock.method(getSupabaseAdmin()!, "from", () => ({
+    upsert: (changes: object) => ({
+      select: () => ({
+        single: async () => ({ data: { ...guild.settings.tts, ...changes } }),
+      }),
+    }),
+  }));
+  const toggle = () =>
+    togglePrefix.execute(
+      interaction as unknown as ChatInputCommandInteraction,
+      client,
+      guild,
+    );
+  const spoken: string[] = [];
+  t.mock.method(
+    TTSInstance,
+    "create",
+    async (input: TTSInput) =>
+      ({
+        run: async () => {
+          spoken.push(input.content);
+        },
+      }) as TTSInstance,
+  );
+  const send = (content: string, id = "602") => {
+    message.channel.id = id;
+    return handleTtsMessage({ ...message, content, channelId: id }, client);
+  };
+
+  await send("/t disabled");
+  await toggle();
+  await execute();
+  assert.match(replies.at(-1)!, /normal message/);
+  for (const content of [
+    "ordinary",
+    "/tts hello",
+    "/t",
+    "/t hello LiGnOrE",
+    "/t " + "x".repeat(301),
+  ]) {
+    await send(content);
+  }
+  await send("LIGNORE this", "600");
+  roles.clear();
+  await send("/t no role");
+  roles.set("700", { name: "Speaker" });
+  await send("ordinary", "600");
+  await send("/t only once", "600");
+  await send("/t " + "x".repeat(300));
+  guild.settings.tts.room_prefix_enabled = true;
+  await send("room mode", "600");
+  await send("/t room mode");
+  await toggle();
+  await send("/t disabled again");
+  assert.deepEqual(spoken, [
+    "ordinary",
+    "only once",
+    "x".repeat(300),
+    "room mode",
+  ]);
 });
 
 test("a listener outside voice gets a join prompt unless confirmations are off", async () => {

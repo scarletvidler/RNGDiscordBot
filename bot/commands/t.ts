@@ -1,6 +1,7 @@
 import { MessageFlags, SlashCommandBuilder } from "discord.js";
 import type { BotCommand } from "../types.ts";
 import { handleTtsMessage } from "../events/messageCreate/tts.ts";
+import { shouldIgnoreMessage } from "../modules/tts/isValidTTS.ts";
 
 const command: BotCommand = {
   data: new SlashCommandBuilder()
@@ -14,6 +15,23 @@ const command: BotCommand = {
     ),
   async execute(interaction, client, guild) {
     if (!interaction.inCachedGuild() || !interaction.channel) return;
+    if (guild.settings.tts.t_prefix_enabled) {
+      await interaction.reply({
+        content:
+          "This server uses plain-text `/t`. Type `/t Hello there!` as a normal message without selecting the command.",
+        flags: MessageFlags.Ephemeral,
+      });
+      return;
+    }
+    const text = interaction.options.getString("text", true);
+    if (shouldIgnoreMessage(text)) {
+      await interaction.reply({
+        content:
+          "I skipped that message because it contains `Lignore` or a group mention.",
+        flags: MessageFlags.Ephemeral,
+      });
+      return;
+    }
     await interaction.deferReply();
     if (!guild.settings.tts.setup_completed_at) {
       await interaction.editReply("Ask an admin to run `/tts-install` first.");
@@ -39,9 +57,6 @@ const command: BotCommand = {
       );
       return;
     }
-    const text = interaction.options.getString("text", true);
-
-    // Lerche should type the users
     await interaction.editReply({
       content: `@${interaction.user.username} said: ${text}`,
     });

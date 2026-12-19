@@ -15,15 +15,27 @@ const command: BotCommand = {
     await interaction.deferReply();
 
     const nextValue = await toggleGuildRoomPrefixMode(extendedGuild);
+    const settings = extendedGuild.settings.tts;
+    if (nextValue) {
+      await interaction.editReply(
+        settings.t_prefix_enabled
+          ? "Room mode is on. I’ll only read messages that start with `/t `, like `/t Hello there!`."
+          : "Room mode is on. Use the `/t` slash command to speak in your current voice channel.",
+      );
+      return;
+    }
 
+    const channels =
+      settings.tts_channel_ids === null
+        ? `#${settings.tts_channel_name}`
+        : settings.tts_channel_ids.map((id) => `<#${id}>`).join(", ");
+    const listening = channels
+      ? `I’ll read messages automatically in ${channels}.`
+      : "Use `/config-channel-name` to choose my listening channels.";
     await interaction.editReply(
-      nextValue
-        ? "TTS room mode is enabled. Use `/t text:your message` to speak in your current voice channel."
-        : extendedGuild.settings.tts.tts_channel_ids === null
-          ? `TTS room mode is disabled. Lerche will use #${extendedGuild.settings.tts.tts_channel_name}.`
-          : extendedGuild.settings.tts.tts_channel_ids.length
-            ? `TTS room mode is disabled. Lerche will listen in ${extendedGuild.settings.tts.tts_channel_ids.map((id) => `<#${id}>`).join(", ")}.`
-            : "TTS room mode is disabled. Use `/config-channel-name` to choose the channels Lerche should listen to.",
+      settings.t_prefix_enabled
+        ? `${listening} You can still type \`/t Hello there!\` in other channels.`
+        : listening,
     );
   },
 };
