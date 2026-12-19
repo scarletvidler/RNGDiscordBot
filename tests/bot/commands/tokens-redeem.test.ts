@@ -48,5 +48,5 @@ test("token redemption requires Manage Server and searches only the invoking buy
   allowed = true;
   await command.execute(interaction, client, guild);
   assert.equal((queries[0] as { user: string }).user, "300");
-  assert.match(messages[1], /No unclaimed token packs/);
+  assert.match(messages[1], /don’t have any token packs left to claim/);
 });

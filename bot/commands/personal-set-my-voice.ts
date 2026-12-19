@@ -18,18 +18,18 @@ const command: BotCommand = {
   autocomplete: autocompleteVoiceModels,
   data: new SlashCommandBuilder()
     .setName("personal-set-my-voice")
-    .setDescription("Sets your personal TTS voice ID for this guild.")
+    .setDescription("Choose your own voice for this server.")
     .addStringOption((option) =>
       option
         .setName("model-type")
-        .setDescription("The model type for the TTS voice.")
+        .setDescription("Choose a model for your voice.")
         .setRequired(true)
         .setAutocomplete(true),
     )
     .addStringOption((option) =>
       option
         .setName("voice-id")
-        .setDescription("The voice ID to use for your personal TTS voice.")
+        .setDescription("Enter the ID of the voice you want to use.")
         .setRequired(false),
     ),
   async execute(interaction, client, guild) {
@@ -44,7 +44,7 @@ const command: BotCommand = {
     }
     if (!can(guild, selectVoice)) {
       await interaction.editReply(
-        "This server needs voice selection to set personal voices.",
+        "This server’s plan doesn’t include personal voices.",
       );
       return;
     }
@@ -54,7 +54,7 @@ const command: BotCommand = {
       !can(VOICE_MODULES[moduleId], isIntegrated)
     ) {
       await interaction.editReply(
-        "That model is unavailable here. Choose a model from the suggestions.",
+        "That model isn’t available here. Pick one from the suggestions.",
       );
       return;
     }
@@ -76,7 +76,7 @@ const command: BotCommand = {
     } catch (error) {
       console.error("Error ensuring voice availability:", error);
       await interaction.editReply(
-        `Failed to ensure voice availability for ID: ${voiceId}. Please ensure the voice ID is valid.`,
+        "I couldn’t access that voice. Check the voice ID and try again.",
       );
       return;
     }
@@ -97,7 +97,7 @@ const command: BotCommand = {
     } catch (error) {
       console.error("Error saving personal voice:", error);
       await interaction.editReply(
-        "I couldn't save your personal TTS voice. Please try again later.",
+        "I couldn’t save your voice. Please try again later.",
       );
       return;
     }
@@ -117,7 +117,7 @@ const command: BotCommand = {
     }
 
     await interaction.editReply(
-      `Your personal TTS voice ID has been set to: ${savedVoice.voice_id}`,
+      "I’ve saved your personal voice for this server.",
     );
   },
 };

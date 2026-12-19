@@ -1,6 +1,8 @@
 import type { ExtendedClient, TTSInput } from "../../types.ts";
 import invariant from "tiny-invariant";
-import isValidTTS from "../../modules/tts/isValidTTS.ts";
+import isValidTTS, {
+  TTSValidationError,
+} from "../../modules/tts/isValidTTS.ts";
 import { TTSInstance } from "../../modules/tts/TTSInstance.ts";
 import { setUpExtendedGuild } from "../../modules/startGuilds.ts";
 import {
@@ -55,7 +57,10 @@ export async function handleTtsMessage(
       }
 
       if (hasReachedUsageLimit(guild)) {
-        await replyToTtsMessage(message, usageLimitReachedMessage(guild));
+        await replyToTtsMessage(
+          message,
+          usageLimitReachedMessage(guild, "request"),
+        );
         return;
       }
 
@@ -65,14 +70,16 @@ export async function handleTtsMessage(
       console.error("Error processing TTS message:", error);
       await replyToTtsMessage(
         message,
-        "There was an error processing your TTS message. Please try again later.",
+        "Something went wrong while I was handling your message. Please try again later.",
       );
     }
   } catch (error) {
     console.error("TTS validation error:", getErrorMessage(error));
     await replyToTtsMessage(
       message,
-      `TTS validation failed: ${getErrorMessage(error)}`,
+      error instanceof TTSValidationError
+        ? error.message
+        : "I couldn’t check that message. Please try again in a moment.",
     );
   }
 }

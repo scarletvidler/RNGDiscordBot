@@ -62,7 +62,7 @@ export class TTSInstance {
     const instance = new TTSInstance(message, guild, client);
     if (!instance.isCommand) {
       instance.reply = await instance.sendMessage(
-        "Listening for TTS messages...",
+        "Getting your message ready…",
       );
     }
     return instance;
@@ -102,7 +102,7 @@ export class TTSInstance {
         requestedChannelId !== this.message.member?.voice.channelId
       ) {
         await this.updateReply(
-          "Your voice channel changed. Please run `/t` again in your current channel.",
+          "You switched voice channels. Try `/t` again in the new one.",
         );
         return;
       }
@@ -118,7 +118,7 @@ export class TTSInstance {
             this.message.member.voice.channel.id
         ) {
           await this.updateReply(
-            "Lerche is already speaking in another voice channel. Join that channel or wait for her to disconnect.",
+            "I’m in another voice channel. Join me there or wait until I disconnect.",
           );
           return;
         }
@@ -155,7 +155,7 @@ export class TTSInstance {
         );
         if (!prepared.text && !this.isCommand) {
           await this.updateReply(
-            "There is no text to read after removing voice tags.",
+            "There’s nothing to read after the voice tags. Add some words and try again.",
           );
           return;
         }
@@ -175,7 +175,7 @@ export class TTSInstance {
         const messageCount = await this.updateMessageCount();
 
         if (this.reply && !this.isCommand) {
-          await this.updateReply("Message played in voice channel.");
+          await this.updateReply("Added to the voice queue.");
         }
 
         if (
@@ -183,15 +183,14 @@ export class TTSInstance {
           this.guild.has_active_subscription !== true
         ) {
           await this.channel.send(
-            `👋 Thanks for supporting Lerche's development! If you're enjoying Lerche, please consider leaving a review on Top.gg! 
-https://top.gg/bot/1511773768438251660#reviews`,
+            "Enjoying Lerche? 👋 [Leave a review on Top.gg](<https://top.gg/bot/1511773768438251660#reviews>) to help others find me.",
           );
         }
         await this.sendUsageUpdate(previousTotalUsage, generated.state);
       } else {
         console.warn("User is not in a voice channel. Cannot play TTS.");
         await this.updateReply(
-          "Please join a voice channel to hear the TTS message.",
+          "Join a voice channel so I can read your message aloud.",
         );
       }
     } catch (error) {
@@ -225,7 +224,7 @@ https://top.gg/bot/1511773768438251660#reviews`,
           `Lerche does not have permission to join the voice channel "${this.message.member?.voice.channel?.name}". Missing permissions: ${canJoin.missingPermissions.join(", ")}. Cannot play TTS.`,
         );
         await this.updateReply(
-          `Lerche does not have permission to join the voice channel "${this.message.member?.voice.channel?.name}". Missing permissions: ${canJoin.missingPermissions.join(", ")}. Cannot play TTS.`,
+          `I can’t speak in **${this.message.member?.voice.channel?.name}** yet. Ask an admin to give me **${canJoin.missingPermissions.join(", ")}** there.`,
         );
         return false;
       }

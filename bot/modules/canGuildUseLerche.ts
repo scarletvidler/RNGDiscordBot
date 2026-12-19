@@ -1,4 +1,4 @@
-import { MessageFlags, type ChatInputCommandInteraction } from "discord.js";
+import { type ChatInputCommandInteraction } from "discord.js";
 import { DBGetGuildSetting } from "../../supabase/models/guilds.ts";
 import type { ExtendedClient } from "../types.ts";
 
@@ -11,8 +11,8 @@ export async function canGuildUseLerche(
     (await isGuildBanned(interaction.guildId, client))
   ) {
     await interaction.reply({
-      content: "This server is banned from using Lerche.",
-      flags: MessageFlags.Ephemeral,
+      content:
+        "This server is banned from using Lerche. [Contact support](<https://discord.gg/EvRpWuj7We>) if you think this is a mistake.",
     });
     return false;
   }
@@ -23,7 +23,6 @@ export async function canGuildUseLerche(
     await interaction.reply({
       content:
         "Well, that shouldn't happen. Lerche doesn't think your server exists. Please reinstall her. If this error continues, please reach out on the support server: https://discord.gg/EvRpWuj7We",
-      flags: MessageFlags.Ephemeral,
     });
     return false;
   }

@@ -6,14 +6,12 @@ const command: BotCommand = {
   data: new SlashCommandBuilder()
     .setName("config-afk-timeout")
     .setDescription(
-      "Sets the time before the bot leaves the voice channel due to inactivity.",
+      "Choose how long Lerche waits before leaving an idle voice channel.",
     )
     .addIntegerOption((option) =>
       option
         .setName("seconds")
-        .setDescription(
-          "Seconds of inactivity before the bot leaves the voice channel.",
-        )
+        .setDescription("How many seconds to wait (at least 30).")
         .setRequired(true)
         .setMinValue(30),
     ),
@@ -25,7 +23,9 @@ const command: BotCommand = {
     const seconds = interaction.options.getInteger("seconds", true);
     extendedGuild.settings.tts.idle_timeout_seconds = seconds;
     await DBUpsertGuildTTSSettings(extendedGuild.settings.tts);
-    await interaction.editReply(`TTS idle timeout set to: ${seconds} seconds`);
+    await interaction.editReply(
+      `I’ll leave voice chat after **${seconds} seconds** of inactivity.`,
+    );
   },
 };
 

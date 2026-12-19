@@ -1,7 +1,6 @@
-import { MessageFlags, SlashCommandBuilder } from "discord.js";
+import { SlashCommandBuilder } from "discord.js";
 import type { BotCommand } from "../../types.ts";
 import { grantLifetimeFeatures } from "../../../supabase/models/guildPolicy.ts";
-import { getErrorMessage } from "../../helpers/errors.ts";
 import {
   invalidateGuildRuntimeState,
   refreshGuildState,
@@ -24,7 +23,7 @@ const command: BotCommand = {
     ),
   requirements: { userPermissions: ["Administrator"] },
   async execute(interaction, client) {
-    await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+    await interaction.deferReply();
     if (
       interaction.guildId !== SUPPORT_GUILD_ID ||
       interaction.user.id !== client.ownerId
@@ -50,9 +49,9 @@ const command: BotCommand = {
 
     try {
       await grantLifetimeFeatures(guildId, interaction.user.id);
-    } catch (error) {
+    } catch {
       await interaction.editReply(
-        `Could not grant lifetime features: ${getErrorMessage(error)}`,
+        "Could not grant lifetime features: the request failed. Check the server’s access before retrying.",
       );
       return;
     }

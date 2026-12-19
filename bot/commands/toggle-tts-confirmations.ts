@@ -7,7 +7,7 @@ import { DBUpsertGuildTTSSettings } from "../../supabase/models/guilds.ts";
 const command: BotCommand = {
   data: new SlashCommandBuilder()
     .setName("toggle-tts-confirmations")
-    .setDescription("Toggles TTS confirmation replies for this guild."),
+    .setDescription("Turn playback confirmations in chat on or off."),
   requirements: {
     userPermissions: ["Administrator"],
   },
@@ -18,7 +18,9 @@ const command: BotCommand = {
       !extendedGuild.settings.tts.replies_enabled;
     await DBUpsertGuildTTSSettings(extendedGuild.settings.tts);
     await interaction.editReply(
-      `TTS replies have been ${extendedGuild.settings.tts.replies_enabled ? "enabled" : "disabled"} for this guild.`,
+      extendedGuild.settings.tts.replies_enabled
+        ? "I’ll post a confirmation in chat when I queue a message."
+        : "I’ll stop posting playback confirmations in chat.",
     );
   },
 };

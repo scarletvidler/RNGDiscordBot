@@ -65,7 +65,7 @@ export async function installer(
   if (activeInstallers.has(guild.id)) {
     await interaction.reply({
       content:
-        "Someone is already setting up Lerche in this server. Finish or cancel that setup first.",
+        "Setup is already open on this server. Try again once it’s finished or cancelled.",
       flags: MessageFlags.Ephemeral,
     });
     return;
@@ -74,8 +74,7 @@ export async function installer(
   const id = `tts-install:${interaction.id}`;
   try {
     await interaction.reply({
-      content:
-        "Let’s configure Lerche. Nothing changes until you confirm the final summary.",
+      content: "Let’s get set up! I’ll show you everything before you save.",
       flags: MessageFlags.Ephemeral,
     });
     const message = await interaction.fetchReply();
@@ -83,13 +82,13 @@ export async function installer(
       interaction,
       message,
       `${id}:age`,
-      "**Before we begin**\nPlease confirm that only people aged **18 or over** will use Lerche in this server. This records your confirmation; it does not verify anyone’s age.",
-      "I confirm: 18+ users only",
+      "**Before we start**\nPlease confirm that everyone who’ll use Lerche here is **18 or older**. I’ll save your confirmation. I can’t verify anyone’s age.",
+      "I confirm everyone using Lerche is 18+",
       "Cancel setup",
     );
     if (!adultOnly)
       throw new InstallerCancelled(
-        "Setup cancelled. An 18+ only confirmation is required.",
+        "I’ve cancelled setup. To continue, you’ll need to confirm that only people **18 or older** will use Lerche.",
       );
 
     await refreshGuildState(extendedGuild);
@@ -123,7 +122,7 @@ export async function installer(
         id,
       ))
     ) {
-      throw new InstallerCancelled("Setup cancelled.");
+      throw new InstallerCancelled("I’ve cancelled setup. Nothing changed.");
     }
     invalidateGuildRuntimeState(extendedGuild);
     await refreshGuildState(extendedGuild);
@@ -131,8 +130,8 @@ export async function installer(
       !can(extendedGuild, useModule(model)) ||
       (!isPresetVoice(model, voiceId) && !can(extendedGuild, selectVoice))
     ) {
-      throw new Error(
-        "Your server’s package changed during setup. Please run `/tts-install` again to choose an available model.",
+      throw new InstallerCancelled(
+        "Your plan changed during setup. Run `/tts-install` again to pick an available model.",
       );
     }
 
@@ -165,8 +164,8 @@ export async function installer(
           selectedChannel,
         );
         if (!result.allowed)
-          throw new Error(
-            `The TTS channel <#${selectedChannel.id}> is missing: ${result.missingPermissions.join(", ")}.`,
+          throw new InstallerCancelled(
+            `I couldn’t finish setup. Give me **${result.missingPermissions.join(", ")}** in <#${selectedChannel.id}>, then run \`/tts-install\` again.`,
           );
       }
       const settings = await DBUpsertGuildTTSSettings({
@@ -197,13 +196,18 @@ export async function installer(
     const channelText = roomPrefixEnabled
       ? "`/t` room mode"
       : selectedChannels.map((channel) => `<#${channel.id}>`).join(", ");
-    const readyMessage = `Lerche is ready. **18+ only confirmed.** TTS is available to ${formatRole(guild, listenRoleId)} using ${channelText}, with **${VOICE_MODULES[model].name}**.`;
     const channel = interaction.channel;
-    if (channel?.isSendable()) {
+    const announce = channel?.isSendable();
+    const readyMessage = [
+      announce ? "**I’m ready!** 🎙️" : "**Setup saved** · 18+ only confirmed",
+      `• **Who can use TTS** · ${formatRole(guild, listenRoleId)}${announce ? " (18+ only confirmed)" : ""}`,
+      `• **Where I’ll listen** · ${channelText}`,
+      `• **Voice model** · ${VOICE_MODULES[model].name}`,
+    ].join("\n");
+    if (announce) {
       await channel.send(readyMessage);
       await interaction.editReply({
-        content:
-          "Setup is complete. The server announcement is posted in this channel.",
+        content: "All set! I’ve posted the details in this channel.",
         components: [],
       });
     } else {
@@ -217,8 +221,8 @@ export async function installer(
       error instanceof InstallerCancelled
         ? error.message
         : timedOut
-          ? "Setup timed out. Run `/tts-install` to start again."
-          : `Setup could not be completed: ${error instanceof Error ? error.message : "Unknown error"}`;
+          ? "Setup timed out. Run `/tts-install` when you’re ready to start over."
+          : "Something went wrong during setup. Check your settings before trying `/tts-install` again.";
     if (!(error instanceof InstallerCancelled))
       console.error(`Installer failed for guild ${guild.id}:`, error);
     await interaction
@@ -259,7 +263,9 @@ async function askYesNo(
     time: INSTALLER_TIMEOUT,
   });
   if (!choice.isButton())
-    throw new InstallerCancelled("Invalid choice; setup cancelled.");
+    throw new InstallerCancelled(
+      "I couldn’t read your choice. Setup stopped. Run `/tts-install` to try again.",
+    );
   await choice.deferUpdate();
   return choice.customId === `${id}:yes`;
 }
@@ -281,7 +287,7 @@ async function askForListenRole(
 
   await interaction.editReply({
     content:
-      "Who may use Lerche TTS? Choose one role, or choose **Everyone** to allow all server members.",
+      "**Who can use text-to-speech?**\nPick one role or choose **Everyone** to include the whole server.",
     components: [
       new ActionRowBuilder<RoleSelectMenuBuilder>().addComponents(roleMenu),
       new ActionRowBuilder<ButtonBuilder>().addComponents(everyoneButton),
@@ -297,7 +303,9 @@ async function askForListenRole(
 
   if (selection.isButton()) return interaction.guildId;
   if (!selection.isRoleSelectMenu()) {
-    throw new InstallerCancelled("Invalid role selection; setup cancelled.");
+    throw new InstallerCancelled(
+      "I couldn’t read that role. Run `/tts-install` to choose again.",
+    );
   }
   const roleId = selection.values[0];
   return roleId;
@@ -310,25 +318,23 @@ async function askForMode(
 ): Promise<boolean> {
   const menu = new StringSelectMenuBuilder()
     .setCustomId(`${id}:mode`)
-    .setPlaceholder("Choose how messages trigger TTS")
+    .setPlaceholder("Choose a mode")
     .addOptions(
       {
         label: "Listening channels",
         value: "channel",
-        description:
-          "Read messages from selected text and voice channels’ chats.",
+        description: "Read selected text and voice chats automatically.",
       },
       {
         label: "/t room mode",
         value: "prefix",
-        description:
-          "Only read messages sent with /t in your current voice room.",
+        description: "Read only /t messages in your voice channel.",
       },
     );
 
   await interaction.editReply({
     content:
-      "Choose a TTS mode. **Listening channels** read messages automatically in the channels you select. **Room mode** only reads messages sent with `/t`. By default, that’s a slash command. Use `/toggle-t-prefix` to allow plain `/t hello` messages in either mode.",
+      "**What should I read aloud?**\n• **Listening channels** — messages in the chats you pick.\n• **Room mode** — only messages sent with `/t`.\nBy default, `/t` is a slash command. Use `/toggle-t-prefix` to allow plain `/t hello` messages in either mode.",
     components: [
       new ActionRowBuilder<StringSelectMenuBuilder>().addComponents(menu),
     ],
@@ -340,7 +346,9 @@ async function askForMode(
     time: INSTALLER_TIMEOUT,
   });
   if (!selection.isStringSelectMenu()) {
-    throw new InstallerCancelled("Invalid mode selection; setup cancelled.");
+    throw new InstallerCancelled(
+      "I couldn’t read that mode. Run `/tts-install` to choose again.",
+    );
   }
   await selection.deferUpdate();
   return selection.values[0] === "prefix";
@@ -354,21 +362,22 @@ async function askForChannels(
 ): Promise<Exclude<ChannelChoice, null>> {
   const createMenu = new StringSelectMenuBuilder()
     .setCustomId(`${id}:create-channel`)
-    .setPlaceholder("Create a channel or select existing channels")
+    .setPlaceholder("Choose where I’ll listen")
     .addOptions(
       {
         label: "Create Lerche TTS",
         value: "create",
-        description: "Allow Lerche to create and configure a new text channel.",
+        description: "I’ll set up a new text channel.",
       },
       {
         label: "Use existing channels",
         value: "existing",
-        description: "Select one or more text or voice channels.",
+        description: "Pick one or more text or voice channels.",
       },
     );
   await interaction.editReply({
-    content: "May Lerche create a dedicated **Lerche TTS** text channel?",
+    content:
+      "Should I create a **Lerche TTS** text channel or use channels you already have?",
     components: [
       new ActionRowBuilder<StringSelectMenuBuilder>().addComponents(createMenu),
     ],
@@ -380,7 +389,9 @@ async function askForChannels(
     time: INSTALLER_TIMEOUT,
   });
   if (!choice.isStringSelectMenu()) {
-    throw new InstallerCancelled("Invalid channel choice; setup cancelled.");
+    throw new InstallerCancelled(
+      "I couldn’t read that channel choice. Run `/tts-install` to try again.",
+    );
   }
   await choice.deferUpdate();
 
@@ -389,15 +400,15 @@ async function askForChannels(
       PermissionName.ManageChannels,
     ]);
     if (!result.allowed) {
-      throw new Error(
-        `Lerche cannot create a channel because she is missing: ${result.missingPermissions.join(", ")}. Rerun setup after granting it, or choose an existing channel.`,
+      throw new InstallerCancelled(
+        `I need **${result.missingPermissions.join(", ")}** to create a channel. Run \`/tts-install\` again after granting access, or pick an existing channel.`,
       );
     }
     return { create: true, channels: [] };
   }
 
   const channelPrompt =
-    "Choose up to 25 text or voice channels for me to read from, then press **Confirm channels**.";
+    "Pick up to **25** text or voice chats, then press **Confirm channels**.";
   let selectedIds: string[] = [];
   let problem = "";
   while (true) {
@@ -448,7 +459,7 @@ async function askForChannels(
         (channel.type !== ChannelType.GuildText &&
           channel.type !== ChannelType.GuildVoice)
       ) {
-        problem = `I can’t find <#${channelId}>. Check my access or change your selection, then press **Confirm channels** again.`;
+        problem = `I can’t see <#${channelId}>. Check my permissions or pick another channel, then press **Confirm channels** again.`;
         break;
       }
       const result = await canLerchePerformAction(
@@ -460,7 +471,7 @@ async function askForChannels(
         const missing = result.missingPermissions.map((name) =>
           name.replace(/([a-z])([A-Z])/g, "$1 $2"),
         );
-        problem = `I cannot use <#${channel.id}> yet. Give me **${missing.join(", ")}** in that channel or remove it from the list, then press **Confirm channels** again.`;
+        problem = `I need **${missing.join(", ")}** in <#${channel.id}>. Give me access or remove that channel, then press **Confirm channels** again.`;
         break;
       }
       channels.push(channel);
@@ -480,11 +491,13 @@ async function askForModel(
     (model) => VOICE_MODULES[model].integrated && can(guild, useModule(model)),
   );
   if (!models.length)
-    throw new Error("No voice models are available for this server’s package.");
+    throw new InstallerCancelled(
+      "I couldn’t find a voice model for your plan. Please contact support.",
+    );
   if (models.length === 1) return models[0];
   const menu = new StringSelectMenuBuilder()
     .setCustomId(`${id}:model`)
-    .setPlaceholder("Choose the default TTS model")
+    .setPlaceholder("Choose a voice model")
     .addOptions(
       models.map((value) => ({
         label: VOICE_MODULES[value].name,
@@ -497,7 +510,7 @@ async function askForModel(
     );
   await interaction.editReply({
     content:
-      "Choose the default model. Only models included in your server’s package are shown.",
+      "**Which voice model should I use by default?**\nThese models come with your server’s plan.",
     components: [
       new ActionRowBuilder<StringSelectMenuBuilder>().addComponents(menu),
     ],
@@ -509,12 +522,16 @@ async function askForModel(
     time: INSTALLER_TIMEOUT,
   });
   if (!selection.isStringSelectMenu()) {
-    throw new InstallerCancelled("Invalid model selection; setup cancelled.");
+    throw new InstallerCancelled(
+      "I couldn’t read that model choice. Run `/tts-install` to try again.",
+    );
   }
   await selection.deferUpdate();
   const model = selection.values[0];
   if (!isVoiceModuleId(model) || !models.includes(model))
-    throw new Error("The selected model is unsupported.");
+    throw new InstallerCancelled(
+      "I can’t use that model. Run `/tts-install` again and pick one from the list.",
+    );
   return model;
 }
 
@@ -546,13 +563,13 @@ async function askForConfirmation(
     .setStyle(ButtonStyle.Secondary);
   await interaction.editReply({
     content: [
-      "**Confirm Lerche setup**",
-      "Age restriction: **18+ users only confirmed**",
-      `Allowed users: ${formatRole(guild, roleId)}`,
-      `Mode/channels: ${mode}`,
-      `Default model: **${VOICE_MODULES[model].name}**`,
-      `Server voice: ${voiceName}`,
-      "You can change my voice later with `/config-default-voice`.",
+      "**Ready to save?**",
+      "• **18+ only** confirmed",
+      `• **Who can use TTS** · ${formatRole(guild, roleId)}`,
+      `• **Where I’ll listen** · ${mode}`,
+      `• **Default model** · ${VOICE_MODULES[model].name}`,
+      `• **Voice** · ${voiceName}`,
+      "Change my voice anytime with `/config-default-voice`.",
     ].join("\n"),
     components: [
       new ActionRowBuilder<ButtonBuilder>().addComponents(confirm, cancel),

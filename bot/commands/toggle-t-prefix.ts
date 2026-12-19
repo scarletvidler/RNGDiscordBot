@@ -9,7 +9,7 @@ const command: BotCommand = {
   data: new SlashCommandBuilder()
     .setName("toggle-t-prefix")
     .setDescription(
-      "Switch /t between a plain chat prefix and a Discord slash command.",
+      "Switch between typing /t in chat and using the /t slash command.",
     ),
   requirements: { userPermissions: ["Administrator"] },
   async execute(interaction, _client, guild) {
@@ -22,10 +22,10 @@ const command: BotCommand = {
 
     await interaction.editReply(
       settings.t_prefix_enabled
-        ? "Type `/t Hello there!` as a normal message in any channel Lerche can read and reply in. Skip Discord’s command suggestion."
+        ? "**Plain-text `/t` is on.** Type `/t Hello there!` anywhere I can read and reply. Skip Discord’s command suggestion."
         : settings.room_prefix_enabled
-          ? "Use Lerche’s `/t` slash command again and put your message in the `text` field."
-          : "Plain-text `/t` is off. Lerche will only read your listening channels. Use `/toggle-tts-mode` to switch to the slash command.",
+          ? "**Plain-text `/t` is off.** Choose the `/t` slash command and enter your message in `text`."
+          : "**Plain-text `/t` is off.** I’ll only read messages in your listening channels. Use `/toggle-tts-mode` to switch to the slash command.",
     );
   },
 };

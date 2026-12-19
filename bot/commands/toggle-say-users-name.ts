@@ -5,9 +5,7 @@ import { DBUpsertGuildTTSSettings } from "../../supabase/models/guilds.ts";
 const command: BotCommand = {
   data: new SlashCommandBuilder()
     .setName("toggle-say-users-name")
-    .setDescription(
-      "Toggles whether the TTS message includes the user's name.",
-    ),
+    .setDescription("Choose whether Lerche says who wrote each message."),
   requirements: {
     userPermissions: ["Administrator"],
   },
@@ -18,7 +16,9 @@ const command: BotCommand = {
     await DBUpsertGuildTTSSettings(extendedGuild.settings.tts);
 
     await interaction.editReply(
-      `TTS messages will now ${nextValue ? "include" : "not include"} the user's name for this guild. `,
+      nextValue
+        ? "I’ll say who wrote each message before I read it."
+        : "I’ll skip the sender’s name and just read the message.",
     );
   },
 };

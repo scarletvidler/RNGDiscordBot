@@ -120,7 +120,7 @@ export async function startBot(): Promise<void> {
       activities: [
         {
           type: 3,
-          name: `v${botVersion}: now live!`,
+          name: `Lerche v${botVersion}`,
         },
       ],
       status: "online",

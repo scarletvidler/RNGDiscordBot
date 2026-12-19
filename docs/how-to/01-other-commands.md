@@ -2,11 +2,15 @@
 
 `/help`
 
-Shows where to find help and support for Lerche.
+Only you can see the reply with help and support links.
+
+`/privacy`
+
+Shares a link to Lerche’s privacy policy in the channel.
 
 `/version`
 
-Shows the current Lerche version.
+Shows everyone in the channel which version of Lerche is running.
 
 `/info-token-count`
 

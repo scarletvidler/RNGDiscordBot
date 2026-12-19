@@ -288,7 +288,7 @@ test("listening channels and /t enforce guild isolation, roles and IAM length be
     content: text,
     pinned: false,
   } as unknown as TTSInput;
-  await assert.rejects(isValidTTS(message), /role required/);
+  await assert.rejects(isValidTTS(message), /specific role to use TTS/);
   roles.set("700", { name: "Speaker" });
   for (const id of ["600", "601"]) {
     message.channel.id = id;
@@ -322,7 +322,7 @@ test("listening channels and /t enforce guild isolation, roles and IAM length be
   );
   roles.clear();
   await execute();
-  assert.match(replies.pop()!, /enable.*room mode/);
+  assert.match(replies.pop()!, /switch modes with .*toggle-tts-mode/);
   guild.settings.tts.room_prefix_enabled = true;
   assert.equal(
     await isValidTTS(message),
@@ -330,14 +330,14 @@ test("listening channels and /t enforce guild isolation, roles and IAM length be
     "room mode ignores ordinary messages",
   );
   await execute();
-  assert.match(replies.pop()!, /role required/);
+  assert.match(replies.pop()!, /specific role to use TTS/);
   roles.set("700", { name: "Speaker" });
   text = "skip this LiGnOrE";
   await execute();
   assert.match(replies.pop()!, /skipped/);
   text = "a".repeat(301);
   await execute();
-  assert.match(replies.pop()!, /maximum length of 300/);
+  assert.match(replies.pop()!, /300 characters/);
   assert.equal(runs, 0);
   text = "Hello everyone";
   await execute();
@@ -393,7 +393,7 @@ test("listening channels and /t enforce guild isolation, roles and IAM length be
   await send("/t disabled");
   await toggle();
   await execute();
-  assert.match(replies.at(-1)!, /normal message/);
+  assert.match(replies.at(-1)!, /directly in chat/);
   for (const content of [
     "ordinary",
     "/tts hello",
@@ -753,9 +753,6 @@ test("fresh guild bans block commands/messages, disconnect voice, and allow unba
     reply.content,
     "[Read the privacy policy](https://www.lerche.app/privacy)",
   );
-  assert.equal(
-    reply.flags,
-    MessageFlags.Ephemeral | MessageFlags.SuppressEmbeds,
-  );
+  assert.equal(reply.flags, MessageFlags.SuppressEmbeds);
   assert.equal(executed, 1);
 });
