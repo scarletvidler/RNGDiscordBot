@@ -1,7 +1,13 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { generateSpeech } from "../../../../bot/modules/tts/generateSpeech.ts";
-import type { PreparedSpeech } from "../../../../bot/modules/tts/convertToSpeech.ts";
+import {
+  convertToSpeechWithElevenLabs,
+  convertToSpeechWithFishAI,
+  SpeechGenerationError,
+  type PreparedSpeech,
+} from "../../../../bot/modules/tts/convertToSpeech.ts";
+import FishAudio from "../../../../bot/modules/FishAudio.ts";
 import ElevenLabs from "../../../../bot/modules/ElevenLabs.ts";
 import { getSupabaseAdmin } from "../../../../supabase/client.ts";
 
@@ -208,4 +214,46 @@ test("speech reservations protect provider calls and settle before returning aud
       ]);
     },
   );
+});
+
+test("provider failures cannot leak message content or credentials into logs or thrown errors", async (t) => {
+  const secret = "private message and provider credential";
+  const logs: unknown[][] = [];
+  t.mock.method(console, "error", (...args: unknown[]) => logs.push(args));
+  const rejectedProvider = {
+    convertTextToSpeech: async () => {
+      throw {
+        statusCode: 400,
+        name: secret,
+        body: { text: secret },
+        message: secret,
+      };
+    },
+  };
+  t.mock.method(
+    ElevenLabs,
+    "getInstance",
+    () => rejectedProvider as unknown as ElevenLabs,
+  );
+  t.mock.method(
+    FishAudio,
+    "getInstance",
+    () => rejectedProvider as unknown as FishAudio,
+  );
+  for (const convert of [
+    convertToSpeechWithElevenLabs,
+    convertToSpeechWithFishAI,
+  ]) {
+    await assert.rejects(
+      convert({ ...prepared, text: secret }),
+      (error: unknown) => {
+        assert.ok(error instanceof SpeechGenerationError);
+        assert.equal(error.canReleaseReservation, true);
+        assert.equal(JSON.stringify(error).includes(secret), false);
+        assert.equal(String(error).includes(secret), false);
+        return true;
+      },
+    );
+  }
+  assert.equal(JSON.stringify(logs).includes(secret), false);
 });
