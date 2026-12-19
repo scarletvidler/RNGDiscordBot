@@ -34,7 +34,8 @@ export class TTSInstance {
   private guild: DBGuildWithSettings;
   private client: ExtendedClient;
   private voice: DBVoiceUser | DBVoiceRole | null = null;
-  private isCommand: boolean = false;
+  private readonly isCommand: boolean;
+  private readonly isRoomMessage: boolean;
 
   constructor(
     message: TTSInput,
@@ -45,7 +46,8 @@ export class TTSInstance {
     this.guild = guild;
     this.channel = message.channel;
     this.client = client;
-    this.isCommand = message.commandInteraction !== undefined; // if /t is used, this will be true
+    this.isCommand = message.commandInteraction !== undefined;
+    this.isRoomMessage = this.isCommand || !!message.prefixed;
   }
 
   checkIfRepliesAreEnabled(): boolean {
@@ -96,7 +98,7 @@ export class TTSInstance {
         return;
       }
       if (
-        this.isCommand &&
+        this.isRoomMessage &&
         requestedChannelId !== this.message.member?.voice.channelId
       ) {
         await this.updateReply(
@@ -110,7 +112,7 @@ export class TTSInstance {
           this.guild.id,
         );
         if (
-          this.isCommand &&
+          this.isRoomMessage &&
           voiceInstance &&
           voiceInstance.currentChannel.id !==
             this.message.member.voice.channel.id
@@ -344,9 +346,7 @@ https://top.gg/bot/1511773768438251660#reviews`,
       await insertGuildChatLog({
         message: this.message,
         spokenMessage,
-        ttsMode: this.guild.settings.tts.room_prefix_enabled
-          ? "room_prefix"
-          : "channel",
+        ttsMode: this.isRoomMessage ? "room_prefix" : "channel",
       });
     } catch {
       console.error("Could not save the TTS chat log.");

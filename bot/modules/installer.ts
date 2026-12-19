@@ -106,29 +106,6 @@ export async function installer(
     const channelChoice = roomPrefixEnabled
       ? null
       : await askForChannels(interaction, message, guild, id);
-    const wantsUpdates = await askYesNo(
-      interaction,
-      message,
-      `${id}:updates`,
-      "**Can I make a Lerche updates channel?**\nChoose Yes to create `lerche-updates` for Lerche news. An existing updates channel will be reused. Skipping keeps any channel already configured.",
-      "Yes, add updates",
-      "Skip",
-    );
-    let updatesChannel = wantsUpdates
-      ? await findUpdatesChannel(
-          guild,
-          extendedGuild.settings.tts.updates_channel_id,
-        )
-      : null;
-    if (wantsUpdates && !updatesChannel) {
-      const result = await canLerchePerformAction(guild, [
-        PermissionName.ManageChannels,
-      ]);
-      if (!result.allowed)
-        throw new Error(
-          "Lerche needs Manage Channels to create lerche-updates. Grant it and rerun setup, or skip the updates channel.",
-        );
-    }
     const model = await askForModel(interaction, message, id, extendedGuild);
     const voiceId = await askForVoice(
       interaction,
@@ -137,13 +114,6 @@ export async function installer(
       id,
       can(extendedGuild, selectVoice),
     );
-    const updatesSummary = wantsUpdates
-      ? updatesChannel
-        ? `<#${updatesChannel.id}>`
-        : "Create **lerche-updates**"
-      : extendedGuild.settings.tts.updates_channel_id
-        ? "Keep the existing updates channel"
-        : "Skipped";
     if (
       !(await askForConfirmation(
         interaction,
@@ -155,7 +125,6 @@ export async function installer(
         model,
         voiceId,
         id,
-        updatesSummary,
       ))
     ) {
       throw new InstallerCancelled("Setup cancelled.");
@@ -171,12 +140,12 @@ export async function installer(
       );
     }
 
-    const createdChannels: TextChannel[] = [];
+    let createdChannel: TextChannel | undefined;
     const selectedChannels: (TextChannel | VoiceChannel)[] =
       channelChoice?.channels ?? [];
     try {
       if (channelChoice?.create) {
-        const selectedChannel = await guild.channels.create({
+        createdChannel = await guild.channels.create({
           name: DEFAULTS.ttsChannelName,
           type: ChannelType.GuildText,
           reason: `Lerche setup confirmed by ${interaction.user.tag}`,
@@ -191,8 +160,7 @@ export async function installer(
             },
           ],
         });
-        createdChannels.push(selectedChannel);
-        selectedChannels.push(selectedChannel);
+        selectedChannels.push(createdChannel);
       }
       for (const selectedChannel of selectedChannels) {
         const result = await canLerchePerformAction(
@@ -205,45 +173,6 @@ export async function installer(
             `The TTS channel <#${selectedChannel.id}> is missing: ${result.missingPermissions.join(", ")}.`,
           );
       }
-      if (wantsUpdates) {
-        // Recheck before creation so a channel added during setup is reused.
-        updatesChannel = await findUpdatesChannel(
-          guild,
-          extendedGuild.settings.tts.updates_channel_id,
-        );
-        if (!updatesChannel) {
-          updatesChannel = await guild.channels.create({
-            name: "lerche-updates",
-            type: ChannelType.GuildText,
-            reason: `Lerche updates requested by ${interaction.user.tag}`,
-            permissionOverwrites: [
-              {
-                id: guild.id,
-                allow: [
-                  PermissionFlagsBits.ViewChannel,
-                  PermissionFlagsBits.ReadMessageHistory,
-                ],
-                deny: [
-                  PermissionFlagsBits.SendMessages,
-                  PermissionFlagsBits.CreatePublicThreads,
-                  PermissionFlagsBits.CreatePrivateThreads,
-                  PermissionFlagsBits.SendMessagesInThreads,
-                ],
-              },
-              {
-                id: guild.members.me!.id,
-                allow: [
-                  PermissionFlagsBits.ViewChannel,
-                  PermissionFlagsBits.SendMessages,
-                  PermissionFlagsBits.ReadMessageHistory,
-                  PermissionFlagsBits.EmbedLinks,
-                ],
-              },
-            ],
-          });
-          createdChannels.push(updatesChannel);
-        }
-      }
       const settings = await DBUpsertGuildTTSSettings({
         guild_id: guild.id,
         listen_role_id: listenRoleId,
@@ -254,26 +183,25 @@ export async function installer(
         default_voice_id: voiceId,
         tts_model: model,
         confirmed_18_plus_only: true,
-        updates_channel_id: wantsUpdates
-          ? updatesChannel!.id
-          : extendedGuild.settings.tts.updates_channel_id,
         setup_completed_at: new Date().toISOString(),
       });
       syncGuildTTSSettingsWithDB(settings, extendedGuild);
     } catch (error) {
-      for (const channel of createdChannels) {
-        await channel
-          .delete("Rolling back an incomplete Lerche installation")
-          .catch(() =>
-            console.error(`Could not remove setup channel ${channel.id}`),
+      if (createdChannel) {
+        try {
+          await createdChannel.delete(
+            "Rolling back an incomplete Lerche installation",
           );
+        } catch {
+          console.error(`Could not remove setup channel ${createdChannel.id}`);
+        }
       }
       throw error;
     }
     const channelText = roomPrefixEnabled
       ? "`/t` room mode"
       : selectedChannels.map((channel) => `<#${channel.id}>`).join(", ");
-    const readyMessage = `Lerche is ready. **18+ only confirmed.** TTS is available to ${formatRole(guild, listenRoleId)} using ${channelText}, with **${VOICE_MODULES[model].name}**.${wantsUpdates ? ` Updates channel: <#${updatesChannel!.id}>.` : ""}\n\n${PRIVACY_NOTICE}`;
+    const readyMessage = `Lerche is ready. **18+ only confirmed.** TTS is available to ${formatRole(guild, listenRoleId)} using ${channelText}, with **${VOICE_MODULES[model].name}**.\n\n${PRIVACY_NOTICE}`;
     const channel = interaction.channel;
     if (channel?.isSendable()) {
       await channel.send(readyMessage);
@@ -402,34 +330,6 @@ async function askYesNo(
   return choice.customId === `${id}:yes`;
 }
 
-async function findUpdatesChannel(
-  guild: Guild,
-  configuredId: string | null,
-): Promise<TextChannel | null> {
-  const channels = await guild.channels.fetch();
-  const configured = configuredId ? channels.get(configuredId) : null;
-  const channel =
-    configured?.type === ChannelType.GuildText &&
-    configured.name === "lerche-updates"
-      ? configured
-      : channels.find(
-          (entry) =>
-            entry?.type === ChannelType.GuildText &&
-            entry.name === "lerche-updates",
-        );
-  if (!channel || channel.type !== ChannelType.GuildText) return null;
-  const result = await canLerchePerformAction(
-    guild,
-    [...REQUIRED_TEXT_PERMISSIONS, PermissionName.EmbedLinks],
-    channel,
-  );
-  if (!result.allowed)
-    throw new Error(
-      `Lerche cannot use the existing updates channel because she is missing: ${result.missingPermissions.join(", ")}.`,
-    );
-  return channel;
-}
-
 async function askForListenRole(
   interaction: ChatInputCommandInteraction,
   message: InstallerMessage,
@@ -487,13 +387,14 @@ async function askForMode(
       {
         label: "/t room mode",
         value: "prefix",
-        description: "Use the /t command to speak in your voice room.",
+        description:
+          "Only read messages sent with /t in your current voice room.",
       },
     );
 
   await interaction.editReply({
     content:
-      "Choose a TTS mode. **Listening channels** read eligible messages automatically from the channels you select. **`/t` room mode** uses the `/t text:...` slash command to speak in the sender’s current voice channel.",
+      "Choose a TTS mode. **Listening channels** read messages automatically in the channels you select. **Room mode** only reads messages sent with `/t`. By default, that’s a slash command. Use `/toggle-t-prefix` to allow plain `/t hello` messages in either mode.",
     components: [
       new ActionRowBuilder<StringSelectMenuBuilder>().addComponents(menu),
     ],
@@ -748,7 +649,6 @@ async function askForConfirmation(
   model: IAM_Voice_Module_Id,
   voiceId: string,
   id: string,
-  updatesSummary: string,
 ): Promise<boolean> {
   const mode = roomPrefixEnabled
     ? "`/t` room mode"
@@ -769,7 +669,6 @@ async function askForConfirmation(
     content: [
       "**Confirm Lerche setup**",
       "Age restriction: **18+ users only confirmed**",
-      `Updates channel: ${updatesSummary}`,
       `Allowed users: ${formatRole(guild, roleId)}`,
       `Mode/channels: ${mode}`,
       `Default model: **${VOICE_MODULES[model].name}**`,

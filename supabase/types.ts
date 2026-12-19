@@ -176,6 +176,7 @@ export type Database = {
           listen_role_id: string | null
           replies_enabled: boolean
           room_prefix_enabled: boolean
+          t_prefix_enabled: boolean
           confirmed_18_plus_only: boolean
           updates_channel_id: string | null
           setup_completed_at: string | null
@@ -197,6 +198,7 @@ export type Database = {
           listen_role_id?: string | null
           replies_enabled?: boolean
           room_prefix_enabled?: boolean
+          t_prefix_enabled?: boolean
           confirmed_18_plus_only?: boolean
           updates_channel_id?: string | null
           setup_completed_at?: string | null
@@ -218,6 +220,7 @@ export type Database = {
           listen_role_id?: string | null
           replies_enabled?: boolean
           room_prefix_enabled?: boolean
+          t_prefix_enabled?: boolean
           confirmed_18_plus_only?: boolean
           updates_channel_id?: string | null
           setup_completed_at?: string | null

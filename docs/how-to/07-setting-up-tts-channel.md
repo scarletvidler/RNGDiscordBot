@@ -14,4 +14,4 @@ Lerche checks that she can view every selected channel, send messages, and read 
 
 If you select a voice channel, Lerche reads messages sent in that channel's text chat. You still need to join a voice channel to use TTS, and the usual TTS role and package limits apply. All listening channels share Lerche's existing voice connection and playback queue; selecting a voice channel's chat does not make her move there.
 
-Admins can use `/toggle-tts-mode` if the server would rather use the `/t` command instead of listening automatically. The listening-channel list is retained for when you switch back.
+Admins can use `/toggle-t-prefix` to [allow plain `/t hello` messages](06-how-to-use-tts.md) in other channels while keeping automatic listening here. Use `/toggle-tts-mode` to switch to `/t` only. Lerche keeps the listening-channel list for when you switch back.

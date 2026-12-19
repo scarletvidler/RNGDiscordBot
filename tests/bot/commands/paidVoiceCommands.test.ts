@@ -302,7 +302,6 @@ test("setup requires consent, saves only authorized channel lists and rolls back
   const run = async (
     steps: string[],
     options: {
-      existingUpdates?: boolean;
       failSave?: boolean;
       blockedChannel?: string;
       fixPermissionsOnRetry?: boolean;
@@ -328,14 +327,11 @@ test("setup requires consent, saves only authorized channel lists and rolls back
     const channels = new Collection<string, ReturnType<typeof channel>>();
     channels.set("text", channel("text", "tts"));
     channels.set("voice", channel("voice", "General", ChannelType.GuildVoice));
-    if (options.existingUpdates)
-      channels.set("existing", channel("existing", "lerche-updates"));
     const permissions = {
       toArray: () => [
         "ViewChannel",
         "SendMessages",
         "ReadMessageHistory",
-        "EmbedLinks",
         "ManageChannels",
       ],
     };
@@ -417,7 +413,7 @@ test("setup requires consent, saves only authorized channel lists and rolls back
         logging: {},
         tts: {
           tts_channel_ids: ["text"],
-          updates_channel_id: options.existingUpdates ? "existing" : null,
+          updates_channel_id: "existing",
         },
       },
     };
@@ -451,17 +447,16 @@ test("setup requires consent, saves only authorized channel lists and rolls back
     "age:yes",
     "everyone",
     "mode=prefix",
-    "updates:yes",
     "model=elevenlabs:eleven_v3",
     "default-voice:yes",
     "confirm",
   ]);
   assert.equal(writes.at(-1)!.tts_model, "elevenlabs:eleven_v3");
   assert.equal(writes.at(-1)!.default_voice_id, "cgSgspJ2msm6clMCkdW9");
-  assert.deepEqual(success.created, ["new-0"]);
+  assert.deepEqual(success.created, []);
   assert.deepEqual(success.deleted, []);
   assert.equal(writes.at(-1)!.confirmed_18_plus_only, true);
-  assert.equal(writes.at(-1)!.updates_channel_id, "new-0");
+  assert.equal("updates_channel_id" in writes.at(-1)!, false);
   assert.match(success.replies.at(-1)!, /Lerche is ready/);
   assert.deepEqual(
     writes.at(-1)!.tts_channel_ids,
@@ -476,7 +471,6 @@ test("setup requires consent, saves only authorized channel lists and rolls back
     "create-channel=existing",
     "channel=text,voice",
     "confirm-channels",
-    "updates:no",
     "model=elevenlabs:eleven_flash_v2_5",
     "default-voice:no",
     "preset-voice=OZ0L6eISlOejga3XjDFt",
@@ -498,7 +492,6 @@ test("setup requires consent, saves only authorized channel lists and rolls back
       "channel=text,voice",
       "confirm-channels",
       "confirm-channels",
-      "updates:no",
       "model=elevenlabs:eleven_v3",
       "default-voice:yes",
       "confirm",
@@ -522,7 +515,6 @@ test("setup requires consent, saves only authorized channel lists and rolls back
       "confirm-channels",
       "channel=text",
       "confirm-channels",
-      "updates:no",
       "model=elevenlabs:eleven_v3",
       "default-voice:yes",
       "cancel",
@@ -560,38 +552,16 @@ test("setup requires consent, saves only authorized channel lists and rolls back
       "everyone",
       "mode=channel",
       "create-channel=create",
-      "updates:yes",
       "model=elevenlabs:eleven_v3",
       "default-voice:yes",
       "confirm",
     ],
-    { existingUpdates: true, failSave: true },
+    { failSave: true },
   );
   assert.deepEqual(failed.created, ["new-0"]);
-  assert.deepEqual(
-    failed.deleted,
-    ["new-0"],
-    "delete the new TTS channel, never the reused updates channel",
-  );
+  assert.deepEqual(failed.deleted, ["new-0"]);
   assert.match(failed.replies.at(-1)!, /save failed/);
 
-  const skipped = await run(
-    [
-      "age:yes",
-      "everyone",
-      "mode=prefix",
-      "updates:no",
-      "model=elevenlabs:eleven_v3",
-      "default-voice:no",
-      "preset-voice=6WwXjDDEMyNmFG95zycZ",
-      "confirm",
-    ],
-    { existingUpdates: true },
-  );
-  assert.deepEqual(skipped.created, []);
-  assert.equal(writes.at(-1)!.default_voice_id, "6WwXjDDEMyNmFG95zycZ");
-  assert.equal(writes.at(-1)!.updates_channel_id, "existing");
-  assert.match(skipped.replies.at(-1)!, /Lerche is ready/);
   assert.equal(eleven.mock.callCount(), 0);
   assert.equal(fish.mock.callCount(), 0);
 });
