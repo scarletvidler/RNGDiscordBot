@@ -15,6 +15,7 @@ import type {
 import type { ChatInputCommandInteraction, Message } from "discord.js";
 import { Collection } from "discord.js";
 import speak from "../../../bot/commands/t.ts";
+import privacy from "../../../bot/commands/privacy.ts";
 import ClientInstance from "../../../bot/modules/ClientInstance.ts";
 import { TTSInstance } from "../../../bot/modules/tts/TTSInstance.ts";
 import { freeGuild, plusGuild } from "../../../bot/iam/policies.ts";
@@ -666,4 +667,16 @@ test("fresh guild bans block commands/messages, disconnect voice, and allow unba
   await executeCommandSafely(interaction, command, client);
   assert.equal(executed, 1);
   assert.equal(replies.length, 1);
+  // Privacy requests remain reachable without service access or a working DB.
+  failure = new Error("Database unavailable");
+  await executeCommandSafely(
+    { ...interaction, commandName: "privacy" } as ChatInputCommandInteraction,
+    privacy,
+    client,
+  );
+  assert.equal(replies.length, 2);
+  const { content } = replies[1] as { content: string };
+  assert.match(content, /delete your data/);
+  assert.match(content, /https:\/\/discord\.gg\//);
+  assert.equal(executed, 1);
 });

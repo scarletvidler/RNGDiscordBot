@@ -43,6 +43,7 @@ import {
 import ElevenLabs from "./ElevenLabs.ts";
 import FishAudio from "./FishAudio.ts";
 import { canLerchePerformAction, PermissionName } from "./permissions/index.ts";
+import { PRIVACY_NOTICE, PRIVACY_POLICY_URL } from "./privacy.ts";
 
 const activeInstallers = new Set<string>();
 
@@ -272,7 +273,7 @@ export async function installer(
     const channelText = roomPrefixEnabled
       ? "`/t` room mode"
       : selectedChannels.map((channel) => `<#${channel.id}>`).join(", ");
-    const readyMessage = `Lerche is ready. **18+ only confirmed.** TTS is available to ${formatRole(guild, listenRoleId)} using ${channelText}, with **${VOICE_MODULES[model].name}**.${wantsUpdates ? ` Updates channel: <#${updatesChannel!.id}>.` : ""}`;
+    const readyMessage = `Lerche is ready. **18+ only confirmed.** TTS is available to ${formatRole(guild, listenRoleId)} using ${channelText}, with **${VOICE_MODULES[model].name}**.${wantsUpdates ? ` Updates channel: <#${updatesChannel!.id}>.` : ""}\n\n${PRIVACY_NOTICE}`;
     const channel = interaction.channel;
     if (channel?.isSendable()) {
       await channel.send(readyMessage);
@@ -773,6 +774,8 @@ async function askForConfirmation(
       `Mode/channels: ${mode}`,
       `Default model: **${VOICE_MODULES[model].name}**`,
       `Server voice: ${voiceName}`,
+      PRIVACY_NOTICE,
+      `Privacy policy: ${PRIVACY_POLICY_URL}`,
     ].join("\n"),
     components: [
       new ActionRowBuilder<ButtonBuilder>().addComponents(confirm, cancel),
