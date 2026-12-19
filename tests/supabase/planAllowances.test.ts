@@ -10,7 +10,7 @@ test("monthly plans, rollover and guild top-ups preserve token accounting", asyn
   await db.exec(`
     create role anon; create role authenticated; create role service_role;
     create table public.discord_users(id text primary key,username text not null);
-    create table public.guilds(id text primary key,token_limit integer not null default 5000,
+    create table public.guilds(id text primary key,name text not null default 'Test server',token_limit integer not null default 5000,
       token_total_usage integer not null default 0,token_balance integer not null default 5000,
       has_active_subscription boolean not null default false,is_banned boolean not null default false);
     insert into public.guilds(id) values('400');
@@ -1336,6 +1336,18 @@ test("monthly plans, rollover and guild top-ups preserve token accounting", asyn
           "utf8",
         ),
       );
+      await db.exec(
+        await readFile(
+          new URL(
+            "../../supabase/migrations/20261219140000_public_votes.sql",
+            import.meta.url,
+          ),
+          "utf8",
+        ),
+      );
+      await sql("update public.guilds set name='Second server' where id=$1", [
+        guild,
+      ]);
       assert.equal((await claim("99", other)).status, "claimed");
       assert.equal((await state(other)).token_balance, 100);
       await assert.rejects(claim("1", guild, vote), /expired vote/);
@@ -1343,6 +1355,23 @@ test("monthly plans, rollover and guild top-ups preserve token accounting", asyn
       assert.equal((await claim("1")).status, "claimed");
       assert.equal((await claim("1", other)).status, "claimed");
       assert.equal((await state(other)).token_balance, 100);
+      assert.deepEqual(
+        await sql("select * from public.votes order by user_id"),
+        [
+          {
+            user_id: "1",
+            guild_id: guild,
+            guild_name: "Second server",
+            voted_at: new Date(vote),
+          },
+          {
+            user_id: "99",
+            guild_id: other,
+            guild_name: "Test server",
+            voted_at: new Date(vote),
+          },
+        ],
+      );
       await reserve(guild, "test-voice", 100);
       await settle(guild, "test-voice", 80);
       assert.equal((await state(guild)).token_balance, 120);
@@ -1366,6 +1395,7 @@ test("monthly plans, rollover and guild top-ups preserve token accounting", asyn
       assert.equal((await state(guild)).token_balance, 103120);
       await sql("update public.guilds set is_banned=true where id=$1", [other]);
       await assert.rejects(claim("32", other), /banned/);
+      assert.equal((await sql("select * from public.votes")).length, 17);
     },
   );
 
@@ -1375,6 +1405,7 @@ test("monthly plans, rollover and guild top-ups preserve token accounting", asyn
       for (const role of ["anon", "authenticated"]) {
         await db.exec(`set role ${role}`);
         for (const query of [
+          "select * from public.votes",
           "select * from monetization.guild_token_grants",
           "select * from monetization.topup_redemptions",
           "select * from monetization.token_usage",
