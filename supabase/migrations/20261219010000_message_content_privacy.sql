@@ -27,7 +27,7 @@ update public.guild_members
 -- never by arbitrary signed-in Supabase users across all guilds.
 alter table public.guild_voices enable row level security;
 revoke all on public.guilds, public.guild_tts_settings,
-  public.guild_command_settings, public.guild_voices, public.discord_users,
+  public.guild_voices, public.discord_users,
   public.guild_members, public.guild_chat_logs, public.user_pokemon
   from public, anon, authenticated;
 grant select, insert, update, delete on public.guild_voices to service_role;

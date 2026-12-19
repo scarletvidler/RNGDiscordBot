@@ -16,7 +16,6 @@ test("chat logs retain counts, redact after 30 days and support scoped profile e
     create table user_pokemon(guild_id text, user_id text,
       foreign key(guild_id,user_id) references guild_members on delete cascade);
     create table guild_tts_settings(guild_id text references guilds);
-    create table guild_command_settings(guild_id text references guilds);
     create table guild_voices(guild_id text references guilds, owner_id text, owner_type text);
     create table guild_chat_logs(user_id text references discord_users on delete set null,
       raw_message text not null, spoken_message text, message_id text primary key,
