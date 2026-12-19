@@ -21,18 +21,20 @@ const command: BotCommand = {
   autocomplete: autocompleteVoiceModels,
   data: new SlashCommandBuilder()
     .setName("config-default-voice")
-    .setDescription("Sets the default TTS model and voice for this server.")
+    .setDescription("Choose the server’s default voice model and voice.")
     .addStringOption((option) =>
       option
         .setName("model")
-        .setDescription("The default TTS model.")
+        .setDescription("Choose a voice model for this server.")
         .setRequired(true)
         .setAutocomplete(true),
     )
     .addStringOption((option) =>
       option
         .setName("voice-id")
-        .setDescription("Voice ID; omit this to use Lerche's provider default.")
+        .setDescription(
+          "Pick a preset or enter a voice ID. Leave blank for the default.",
+        )
         .setRequired(false)
         .setAutocomplete(true),
     ),
@@ -46,7 +48,9 @@ const command: BotCommand = {
       interaction.options.getString("model", true),
     );
     if (!selectedModel) {
-      await interaction.editReply("That TTS model is not supported.");
+      await interaction.editReply(
+        "I don’t recognize that model. Pick one from the suggestions.",
+      );
       return;
     }
 
@@ -60,13 +64,12 @@ const command: BotCommand = {
       );
       return;
     }
-    let voiceId = interaction.options.getString("voice-id")?.trim() || getDefaultVoiceId(selectedModel);
-    if (
-      !isPresetVoice(selectedModel, voiceId) &&
-      !can(guild, selectVoice)
-    ) {
+    let voiceId =
+      interaction.options.getString("voice-id")?.trim() ||
+      getDefaultVoiceId(selectedModel);
+    if (!isPresetVoice(selectedModel, voiceId) && !can(guild, selectVoice)) {
       await interaction.editReply(
-        "Choose a suggested preset or leave the voice ID blank for the default. Other IDs require custom voice selection.",
+        "This plan supports presets. Choose a suggested voice or leave `voice-id` blank for the default.",
       );
       return;
     }
@@ -79,7 +82,7 @@ const command: BotCommand = {
     } catch (error) {
       console.error("Error validating default voice:", error);
       await interaction.editReply(
-        `Voice ID ${voiceId} is not accessible for ${VOICE_MODULES[selectedModel].name}.`,
+        `I couldn’t use that voice with **${VOICE_MODULES[selectedModel].name}**. Check the ID or choose a preset.`,
       );
       return;
     }
@@ -91,7 +94,7 @@ const command: BotCommand = {
     });
     syncGuildTTSSettingsWithDB(settings, guild);
     await interaction.editReply(
-      `Default voice set to \`${voiceId}\` using **${VOICE_MODULES[selectedModel].name}**.`,
+      `I’ll use **${VOICE_MODULES[selectedModel].name}** with voice \`${voiceId}\` by default on this server.`,
     );
   },
 };

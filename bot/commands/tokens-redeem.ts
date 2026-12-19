@@ -9,7 +9,9 @@ import { redeemAvailableGuildTopups } from "../modules/monetization.ts";
 const command: BotCommand = {
   data: new SlashCommandBuilder()
     .setName("tokens-redeem")
-    .setDescription("Redeems your unclaimed token packs into this server.")
+    .setDescription(
+      "Add your unclaimed token packs to this server’s shared balance.",
+    )
     .setDefaultMemberPermissions(PermissionFlagsBits.ManageGuild),
   requirements: {
     userPermissions: ["ManageGuild"],
@@ -24,7 +26,7 @@ const command: BotCommand = {
     ) {
       await interaction.reply({
         content:
-          "You need Manage Server permission to redeem tokens into this server.",
+          "You need **Manage Server** permission to redeem token packs here.",
         flags: MessageFlags.Ephemeral,
       });
       return;
@@ -37,26 +39,24 @@ const command: BotCommand = {
         interaction.user.id,
         guild.id,
       );
-      if (result.redeemed === 0 && result.failed === 0) {
+      if (result.redeemed === 0) {
         await interaction.editReply(
-          "No unclaimed token packs were found for your account.",
+          result.failed === 0
+            ? "You don’t have any token packs left to claim."
+            : "I couldn’t redeem your packs yet. Try `/tokens-redeem` again in a moment.",
         );
         return;
       }
-
-      const message =
-        result.redeemed > 0
-          ? `Redeemed ${result.redeemed} token pack${result.redeemed === 1 ? "" : "s"} into this server.`
-          : "Your token packs could not be redeemed yet.";
+      const packs = `**${result.redeemed} token pack${result.redeemed === 1 ? "" : "s"}**`;
       await interaction.editReply(
         result.failed > 0
-          ? `${message} Please try again for any packs that are still unclaimed.`
-          : message,
+          ? `I’ve added ${packs} here. Run \`/tokens-redeem\` again to claim the rest.`
+          : `I’ve added ${packs} to this server’s balance.`,
       );
     } catch {
       console.error("[monetization] could not redeem the buyer's token packs");
       await interaction.editReply(
-        "I couldn't finish checking your token packs. Please try again; redeemed packs won't be added twice.",
+        "I couldn’t finish checking your packs. It’s safe to retry `/tokens-redeem`. Each pack counts only once.",
       );
     }
   },

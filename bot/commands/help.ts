@@ -1,13 +1,13 @@
-import { SlashCommandBuilder } from "discord.js";
+import { MessageFlags, SlashCommandBuilder } from "discord.js";
 import { BotCommand } from "../types.ts";
 import { VOTE_REWARD } from "../../supabase/models/guildTokens.ts";
 
 const helpCommand: BotCommand = {
   data: new SlashCommandBuilder()
     .setName("help")
-    .setDescription("Explains how to use the bot and its commands."),
+    .setDescription("Learn how to have Lerche read messages aloud."),
   async execute(interaction, client, extendedGuild) {
-    await interaction.deferReply();
+    await interaction.deferReply({ flags: MessageFlags.Ephemeral });
     const helpMessage = `
 **Hi! I'm Lerche, a Discord bot that can read messages aloud in voice channels.**
 - Use \`/vote\` to earn ${VOTE_REWARD} bonus tokens for this server. Voting is optional.

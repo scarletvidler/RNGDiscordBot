@@ -7,23 +7,21 @@ import { canJoinChannel } from "../modules/permissions/middleware.ts";
 const command: BotCommand = {
   data: new SlashCommandBuilder()
     .setName("command-swap-channel")
-    .setDescription(
-      "Swaps the bot's current channel to be the user's current one.",
-    ),
+    .setDescription("Move Lerche to your voice channel."),
   requirements: {
     userPermissions: ["Administrator"],
   },
   async execute(interaction: ChatInputCommandInteraction): Promise<void> {
     try {
       if (!interaction.inCachedGuild()) {
-        await interaction.reply("This command can only be used in a server.");
+        await interaction.reply("Use this command in a server.");
         return;
       }
       const voiceChannel = interaction.member.voice.channel;
 
       if (!voiceChannel) {
         await interaction.reply(
-          "You need to be in a voice channel to use this command.",
+          "Join the voice channel you want me to move to, then try again.",
         );
         return;
       }
@@ -36,7 +34,7 @@ const command: BotCommand = {
 
       if (!voiceInstance) {
         await interaction.reply(
-          "Lerche is not currently in a voice channel. Type in her TTS chanenel to make her join your channel first.",
+          "I’m not in voice chat yet. Send a TTS message and I’ll join you.",
         );
         return;
       }
@@ -49,7 +47,7 @@ const command: BotCommand = {
 
       if (!allowedResults) {
         await interaction.reply(
-          `Lerche does not have the required permissions to join, view or speak in ${voiceChannel.name}.`,
+          `I need **View Channel**, **Connect** and **Speak** in **${voiceChannel.name}**. Check my permissions and try again.`,
         );
         return;
       }
@@ -61,7 +59,7 @@ const command: BotCommand = {
       voiceInstance.currentChannel = voiceChannel;
       voiceInstance.setVoiceConnection();
 
-      await interaction.reply(`Moved to ${voiceChannel.name}.`);
+      await interaction.reply(`I’ve moved to **${voiceChannel.name}**.`);
     } catch (error) {
       console.error("Error executing swap-channel command:", error);
       if (error instanceof Error) {
@@ -70,7 +68,7 @@ const command: BotCommand = {
         );
       } else {
         await interaction.reply(
-          "An unknown error occurred while trying to swap channels.",
+          "I couldn’t switch voice channels. Please try again.",
         );
       }
     }

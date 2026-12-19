@@ -4,6 +4,8 @@ import isRosie from "../../helpers/isRosie.ts";
 import { refreshGuildState } from "../refreshGuildState.ts";
 import { can, useTextLength } from "../../iam/permissions.ts";
 
+export class TTSValidationError extends Error {}
+
 export default async function isValidTTS(message: TTSInput): Promise<boolean> {
   const guild = ClientInstance.installedGuilds.find(
     (g) => g.id === message.guildId,
@@ -42,7 +44,9 @@ export default async function isValidTTS(message: TTSInput): Promise<boolean> {
     console.log(
       `User ${message.author.username} from guild ${message.guild?.name} does not have the configured TTS role ${listenRoleId}.`,
     );
-    throw new Error("You do not have the role required to use TTS.");
+    throw new TTSValidationError(
+      "You need a specific role to use TTS here. Ask an admin which one.",
+    );
   }
 
   const ttsContent = message.content.trim();
@@ -51,21 +55,23 @@ export default async function isValidTTS(message: TTSInput): Promise<boolean> {
     if (hasAnyImage(message)) {
       return false;
     } else {
-      throw new Error("TTS message cannot be empty.");
+      throw new TTSValidationError(
+        "TTS validation failed: TTS message cannot be empty.",
+      );
     }
   }
   if (message.member?.id !== ClientInstance.ownerId) {
     await refreshGuildState(guild).catch(() => {
-      throw new Error(
-        "Could not verify this server's package. Please try again shortly.",
+      throw new TTSValidationError(
+        "I couldn’t check this server’s plan. Try again in a moment.",
       );
     });
     if (!can(guild, useTextLength(ttsContent.length))) {
       const maxLength = guild.policy.find(
         (rule) => rule.permission === "maxCharacters",
       )?.value;
-      throw new Error(
-        `TTS message exceeds maximum length of ${maxLength} characters.`,
+      throw new TTSValidationError(
+        `Please shorten your message to **${maxLength} characters** or fewer, or split it into parts.`,
       );
     }
   }

@@ -10,7 +10,7 @@ const command: BotCommand = {
     .addStringOption((option) =>
       option
         .setName("text")
-        .setDescription("What Lerche should say.")
+        .setDescription("What would you like me to say?")
         .setRequired(true),
     ),
   async execute(interaction, client, guild) {
@@ -18,7 +18,7 @@ const command: BotCommand = {
     if (guild.settings.tts.t_prefix_enabled) {
       await interaction.reply({
         content:
-          "This server uses plain-text `/t`. Type `/t Hello there!` as a normal message without selecting the command.",
+          "Type `/t Hello there!` directly in chat here. Skip Discord’s slash command suggestion.",
         flags: MessageFlags.Ephemeral,
       });
       return;
@@ -27,24 +27,26 @@ const command: BotCommand = {
     if (shouldIgnoreMessage(text)) {
       await interaction.reply({
         content:
-          "I skipped that message because it contains `Lignore` or a group mention.",
+          "I skipped that message. I don’t read messages containing `Lignore`, `@here` or `@everyone`.",
         flags: MessageFlags.Ephemeral,
       });
       return;
     }
     await interaction.deferReply();
     if (!guild.settings.tts.setup_completed_at) {
-      await interaction.editReply("Ask an admin to run `/tts-install` first.");
+      await interaction.editReply(
+        "I’m not set up yet. Ask an admin to run `/tts-install`.",
+      );
       return;
     }
     if (!guild.settings.tts.room_prefix_enabled) {
       await interaction.editReply(
-        "Ask an admin to enable `/t` room mode with `/toggle-tts-mode`.",
+        "I’m listening in selected channels. To use `/t`, ask an admin to switch modes with `/toggle-tts-mode`.",
       );
       return;
     }
     if (!interaction.member.voice.channel) {
-      await interaction.editReply("Join a voice channel before using `/t`.");
+      await interaction.editReply("Join a voice channel, then try `/t` again.");
       return;
     }
     const connection = client.activeVoiceConnections.get(guild.id);
@@ -53,12 +55,12 @@ const command: BotCommand = {
       connection.currentChannel.id !== interaction.member.voice.channel.id
     ) {
       await interaction.editReply(
-        "Lerche is already speaking in another voice channel. Join that channel or wait for her to disconnect.",
+        "I’m in another voice channel. Join me there or wait until I disconnect.",
       );
       return;
     }
     await interaction.editReply({
-      content: `@${interaction.user.username} said: ${text}`,
+      content: `**@${interaction.user.username}** · ${text}`,
     });
 
     await handleTtsMessage(

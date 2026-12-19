@@ -1,20 +1,15 @@
 import type { BotCommand } from "../types.ts";
-import {
-  ChatInputCommandInteraction,
-  MessageFlags,
-  SlashCommandBuilder,
-} from "discord.js";
+import { ChatInputCommandInteraction, SlashCommandBuilder } from "discord.js";
 import { botVersion } from "../version.ts";
 
 const command: BotCommand = {
   data: new SlashCommandBuilder()
     .setName("version")
-    .setDescription("Shows the current bot version."),
+    .setDescription("See which version of Lerche is running."),
 
   async execute(interaction: ChatInputCommandInteraction): Promise<void> {
     await interaction.reply({
-      content: `Lerche Discord Bot v${botVersion}`,
-      flags: MessageFlags.Ephemeral,
+      content: `I’m running **Lerche v${botVersion}**.`,
     });
   },
 };

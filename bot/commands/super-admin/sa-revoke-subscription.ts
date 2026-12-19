@@ -15,29 +15,41 @@ const command: BotCommand = {
     .setName("revoke-subscription")
     .setDescription("Remove a server's active manual subscription.")
     .addStringOption((option) =>
-      option.setName("guild_id").setDescription("The server losing the subscription.").setRequired(true),
+      option
+        .setName("guild_id")
+        .setDescription("The server losing the subscription.")
+        .setRequired(true),
     ),
   requirements: { userPermissions: ["Administrator"] },
   async execute(interaction, client) {
-    await interaction.deferReply({ flags: MessageFlags.Ephemeral });
-    if (interaction.guildId !== SUPPORT_GUILD_ID || interaction.user.id !== client.ownerId) {
-      await interaction.editReply("Only Lerche's owner can revoke subscriptions from the support server.");
+    if (
+      interaction.guildId !== SUPPORT_GUILD_ID ||
+      interaction.user.id !== client.ownerId
+    ) {
+      await interaction.reply(
+        "Only Lerche's owner can revoke subscriptions from the support server.",
+      );
       return;
     }
     const guildId = interaction.options.getString("guild_id", true);
     if (!/^[0-9]{1,20}$/.test(guildId)) {
-      await interaction.editReply("Provide a valid server ID.");
+      await interaction.reply("Provide a valid server ID.");
       return;
     }
     const guild = client.installedGuilds.find((entry) => entry.id === guildId);
     if (!guild) {
-      await interaction.editReply("Lerche must be installed in that server before revoking a subscription.");
+      await interaction.reply(
+        "Lerche must be installed in that server before revoking a subscription.",
+      );
       return;
     }
+    await interaction.deferReply({ flags: MessageFlags.Ephemeral });
     try {
       await revokeManualPlan(guildId);
     } catch (error) {
-      await interaction.editReply(`Could not revoke the subscription: ${getErrorMessage(error)}`);
+      await interaction.editReply(
+        `Could not revoke the subscription: ${getErrorMessage(error)}`,
+      );
       return;
     }
     invalidateGuildRuntimeState(guild);
@@ -47,7 +59,9 @@ const command: BotCommand = {
     } catch {
       refreshNotice = " Access will refresh on the server's next request.";
     }
-    await interaction.editReply(`The active manual subscription for server **${guildId}** has been revoked. Remaining tokens from that grant were removed.${refreshNotice}`);
+    await interaction.editReply(
+      `The active manual subscription for server **${guildId}** has been revoked. Remaining tokens from that grant were removed.${refreshNotice}`,
+    );
   },
 };
 

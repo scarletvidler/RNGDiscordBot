@@ -6,7 +6,7 @@ const command: BotCommand = {
   data: new SlashCommandBuilder()
     .setName("toggle-tts-mode")
     .setDescription(
-      "Toggles /t room mode instead of using the configured TTS channels.",
+      "Switch between automatic reading in selected channels and /t only.",
     ),
   requirements: {
     userPermissions: ["Administrator"],
@@ -34,7 +34,7 @@ const command: BotCommand = {
       : "Use `/config-channel-name` to choose my listening channels.";
     await interaction.editReply(
       settings.t_prefix_enabled
-        ? `${listening} You can still type \`/t Hello there!\` in other channels.`
+        ? `${listening} In other channels, you can still type \`/t Hello there!\` directly in chat.`
         : listening,
     );
   },

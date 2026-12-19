@@ -14,7 +14,7 @@ const planNames: Record<string, string> = {
 const command: BotCommand = {
   data: new SlashCommandBuilder()
     .setName("info-token-count")
-    .setDescription("Shows this server's current plan and TTS token balance."),
+    .setDescription("Check this server’s plan and shared token balance."),
   requirements: {
     userPermissions: ["Administrator"],
   },
@@ -30,9 +30,9 @@ const command: BotCommand = {
     const planName = planNames[policy.policy_name];
     if (!planName) throw new Error("Guild plan is unavailable");
     const tokenBalance = Math.max(state.token_balance, 0);
-    const message = `**Current Plan:** ${planName}\n**Available Balance:** ${tokenBalance.toLocaleString()} Lerche Tokens.`;
+    const message = `**${tokenBalance.toLocaleString()} Lerche Tokens** available to share\nPlan · **${planName}**`;
 
-    embed.setTitle("TTS Token Usage");
+    embed.setTitle("Server balance");
     embed.setDescription(
       state.managed_plan && state.has_active_subscription
         ? `${message}\nThis server has an active subscription.`

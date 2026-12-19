@@ -8,8 +8,7 @@ import {
 const welcomeClip = fileURLToPath(
   new URL("../../assets/sounds/Hi-Im-Lerche.mp3", import.meta.url),
 );
-const supportLink =
-  "Need a hand? [Join my support server](<https://discord.gg/NZWJvdsMKn>)";
+const supportLink = "[Join my support server](<https://discord.gg/NZWJvdsMKn>)";
 
 export async function sendWelcomeMessage(guild: Guild): Promise<void> {
   const channel = guild.systemChannel;
@@ -30,9 +29,8 @@ export async function sendWelcomeMessage(guild: Guild): Promise<void> {
     }
 
     const content = [
-      "**Hey everyone, I’m Lerche!** 👋",
-      "Feel like typing instead of talking? I can read your messages out loud in voice chat.",
-      "An admin can run `/tts-install` to get me set up.",
+      "**Hi everyone, I’m Lerche!** 👋",
+      "Prefer typing? I can read your messages aloud in voice chat. Ask an admin to run `/tts-install` to get started.",
       supportLink,
     ].join("\n\n");
     if (!permissions.includes(PermissionName.AttachFiles)) {
@@ -59,10 +57,9 @@ export async function sendWelcomeMessageToOwner(
   try {
     await user.send(
       [
-        `Hey! 👋 I’ve just joined **${escapeMarkdown(guild.name)}**. Thanks for having me!`,
-        "Run `/tts-install` in your server and I’ll walk you through choosing who can use TTS and which messages I read aloud.",
-        "You’ll get to review everything before I save it.",
-        supportLink,
+        `Thanks for inviting me to **${escapeMarkdown(guild.name)}**! 👋`,
+        "Run `/tts-install` there to choose who can use text-to-speech and what I’ll read aloud. You can review everything before I save it.",
+        `Need a hand? ${supportLink}`,
       ].join("\n\n"),
     );
     return true;

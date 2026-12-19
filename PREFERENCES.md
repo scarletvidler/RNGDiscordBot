@@ -12,11 +12,11 @@ Entry format:
 
 - [confirmed] Never link users to Lerche’s repository. Use https://www.lerche.app/privacy for the privacy policy. Scope: all public Lerche messages and links. Source: user corrected the policy link in PR #3. Updated: 2026-12-19.
 
-- [confirmed] Keep Discord replies conversational and easy to read. Say “contact our support team” when someone needs help. Scope: Lerche’s Discord commands. Source: user asked for plain language in /privacy and corrected “contact the maintainers”. Updated: 2026-12-19.
+- [confirmed] Keep Discord replies conversational, concise and informative. Format key details and next steps for easy scanning. Say “contact our support team” when someone needs help. Scope: Lerche’s Discord commands. Source: user requested a concise, conversational rewrite across Lerche and corrected “contact the maintainers”. Updated: 2026-12-19.
 
 - [confirmed] Skip voice selection in `/tts-install`. Start with Lerche’s usual voice on ElevenLabs or the provider default on Fish Audio. Keep voice choices available through `/config-default-voice` and personal voice commands. Scope: server voice setup. Source: user removed the “Use default voice?” question from setup only. Updated: 2026-12-19.
 
-- [confirmed] Keep privacy information out of `/tts-install`. The private `/privacy` reply should contain only [Read the privacy policy](https://www.lerche.app/privacy), without a preview. Scope: Discord setup and privacy commands. Source: user requested a link-only reply and no privacy text during setup. Updated: 2026-12-19.
+- [confirmed] Keep privacy information out of `/tts-install`. The public `/privacy` reply should contain only [Read the privacy policy](https://www.lerche.app/privacy), without a preview. Scope: Discord setup and privacy commands. Source: user selected a public, link-only reply in the message review and no privacy text during setup. Updated: 2026-12-19.
 
 - [confirmed] Explain the top-level idea first, then talk through concepts clearly with complete wording, connected reasoning, and concrete examples. Do not sacrifice understanding for brevity. Follow the top-level introduction with a visualization for any long explanation. Scope: Lerche discussions and technical explanations; see the communication guidance in AGENTS.md. Source: user found the ABAC explanation unclear and explicitly requested clearer conceptual explanations and visuals for long explanations. Updated: 2026-11-28.
 

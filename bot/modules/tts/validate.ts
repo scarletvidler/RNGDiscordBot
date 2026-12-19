@@ -20,7 +20,7 @@ export default function validateMessageContent(message: TTSInput): string {
     const urlRegex = /(https?:\/\/[^\s]+)/g;
     content = content.replace(urlRegex, (match) => {
       const url = new URL(match);
-      return `A link to $${url.hostname} was sent by ${getCleanDisplayName(message.member ?? message.author.username)}`;
+      return `${getCleanDisplayName(message.member ?? message.author.username)} shared a link to ${url.hostname}.`;
     });
 
     return content;

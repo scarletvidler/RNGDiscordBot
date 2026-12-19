@@ -15,7 +15,7 @@ import type {
   TTSInput,
 } from "../../../bot/types.ts";
 import type { ChatInputCommandInteraction, Message } from "discord.js";
-import { Collection } from "discord.js";
+import { Collection, MessageFlags } from "discord.js";
 import speak from "../../../bot/commands/t.ts";
 import privacy from "../../../bot/commands/privacy.ts";
 import ClientInstance from "../../../bot/modules/ClientInstance.ts";
@@ -51,6 +51,8 @@ test("only a verified active vote can credit the requesting member’s server", 
     settings: { logging: { token_balance: 0 } },
   } as unknown as ExtendedClient["installedGuilds"][number];
   const replies: string[] = [];
+  let privatePrompt = false;
+  let privateResult = false;
   const interaction = {
     id: "300",
     guildId: guild.id,
@@ -58,9 +60,23 @@ test("only a verified active vote can credit the requesting member’s server", 
     user: { id: "800" },
     inCachedGuild: () => true,
     reply: async ({ content }: { content: string }) => replies.push(content),
-    deferReply: async () => {},
-    editReply: async (reply: string | { content: string }) => {
-      replies.push(typeof reply === "string" ? reply : reply.content);
+    deferReply: async ({ flags }: { flags?: number }) => {
+      privatePrompt = flags === MessageFlags.Ephemeral;
+    },
+    deleteReply: async () => {},
+    followUp: async ({
+      content,
+      flags,
+    }: {
+      content: string;
+      flags?: number;
+    }) => {
+      privateResult = flags === MessageFlags.Ephemeral;
+      replies.push(content);
+    },
+    editReply: async ({ content }: { content?: string }) => {
+      if (content) replies.push(content);
+      privateResult = privatePrompt;
       return {
         awaitMessageComponent: async ({
           filter,
@@ -71,7 +87,14 @@ test("only a verified active vote can credit the requesting member’s server", 
             customId: "claim-vote:300",
             user: interaction.user,
             guildId: guild.id,
-            update: async () => {},
+            reply: async ({ flags }: { flags: number }) => {
+              assert.equal(flags, MessageFlags.Ephemeral);
+            },
+            deleteReply: async () => {},
+            editReply: async (content: string) => {
+              privateResult = true;
+              replies.push(content);
+            },
           };
           assert.equal(filter({ ...button, user: { id: "900" } }), false);
           assert.equal(filter({ ...button, guildId: "501" }), false);
@@ -118,6 +141,8 @@ test("only a verified active vote can credit the requesting member’s server", 
   await run();
   assert.equal(claims.length, 0);
   assert.match(replies.at(-1)!, /active vote/);
+  assert.equal(privatePrompt, false);
+  assert.equal(privateResult, true);
   expiresAt = new Date(Date.now() + 60_000);
   await run();
   assert.deepEqual(checks, ["800", "800"]);
@@ -136,9 +161,11 @@ test("only a verified active vote can credit the requesting member’s server", 
   ]);
   assert.equal(guild.settings.logging.token_balance, 200);
   assert.match(replies.at(-1)!, /added.*200/);
+  assert.equal(privateResult, false);
   earned = 2900; // A previous 100-token claim leaves too little room for another vote.
   await run();
-  assert.match(replies.at(-1)!, /limit resets/);
+  assert.match(replies.at(-1)!, /monthly vote limit/);
+  assert.equal(privateResult, false);
   assert.equal(checks.length, 2);
   assert.equal(claims.length, 1);
 
@@ -155,7 +182,7 @@ test("only a verified active vote can credit the requesting member’s server", 
     },
   );
   await run();
-  assert.match(replies.at(-1)!, /only available to Lerche’s owner/);
+  assert.match(replies.at(-1)!, /Only Lerche’s owner/);
   assert.equal(betaCheck.mock.callCount(), 0);
   assert.equal(claims.length, 1);
   interaction.user.id = ClientInstance.ownerId;
@@ -164,6 +191,8 @@ test("only a verified active vote can credit the requesting member’s server", 
   assert.equal(betaCheck.mock.callCount(), 1);
   assert.equal(claims.length, 2);
   assert.match(replies.at(-1)!, /added.*200/);
+  assert.equal(privatePrompt, true);
+  assert.equal(privateResult, false);
 });
 
 test("listening channels and /t enforce guild isolation, roles and IAM length before speech", async (t) => {
@@ -286,7 +315,7 @@ test("listening channels and /t enforce guild isolation, roles and IAM length be
     content: text,
     pinned: false,
   } as unknown as TTSInput;
-  await assert.rejects(isValidTTS(message), /role required/);
+  await assert.rejects(isValidTTS(message), /specific role to use TTS/);
   roles.set("700", { name: "Speaker" });
   for (const id of ["600", "601"]) {
     message.channel.id = id;
@@ -320,7 +349,7 @@ test("listening channels and /t enforce guild isolation, roles and IAM length be
   );
   roles.clear();
   await execute();
-  assert.match(replies.pop()!, /enable.*room mode/);
+  assert.match(replies.pop()!, /switch modes with .*toggle-tts-mode/);
   guild.settings.tts.room_prefix_enabled = true;
   assert.equal(
     await isValidTTS(message),
@@ -328,14 +357,14 @@ test("listening channels and /t enforce guild isolation, roles and IAM length be
     "room mode ignores ordinary messages",
   );
   await execute();
-  assert.match(replies.pop()!, /role required/);
+  assert.match(replies.pop()!, /specific role to use TTS/);
   roles.set("700", { name: "Speaker" });
   text = "skip this LiGnOrE";
   await execute();
   assert.match(replies.pop()!, /skipped/);
   text = "a".repeat(301);
   await execute();
-  assert.match(replies.pop()!, /maximum length of 300/);
+  assert.match(replies.pop()!, /300 characters/);
   assert.equal(runs, 0);
   text = "Hello everyone";
   await execute();
@@ -391,7 +420,7 @@ test("listening channels and /t enforce guild isolation, roles and IAM length be
   await send("/t disabled");
   await toggle();
   await execute();
-  assert.match(replies.at(-1)!, /normal message/);
+  assert.match(replies.at(-1)!, /directly in chat/);
   for (const content of [
     "ordinary",
     "/tts hello",

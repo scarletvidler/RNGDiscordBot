@@ -19,7 +19,7 @@ import {
 const command: BotCommand = {
   data: new SlashCommandBuilder()
     .setName("config-channel-name")
-    .setDescription("Choose the text and voice channels Lerche reads for TTS."),
+    .setDescription("Choose which text and voice chats Lerche reads aloud."),
   requirements: {
     userPermissions: ["Administrator"],
   },
@@ -41,14 +41,14 @@ const command: BotCommand = {
       .slice(0, 25);
     const menu = new ChannelSelectMenuBuilder()
       .setCustomId(`tts-channels:${interaction.id}`)
-      .setPlaceholder("Choose the channels Lerche should read")
+      .setPlaceholder("Choose listening channels")
       .setChannelTypes(ChannelType.GuildText, ChannelType.GuildVoice)
       .setMinValues(1)
       .setMaxValues(25)
       .setDefaultChannels(defaults);
     const message = await interaction.editReply({
       content:
-        "Select all channels Lerche should listen to. Keep existing selections to retain them; deselect a channel to remove it. Submitting saves the list and enables channel mode.",
+        "**Where should I listen?**\nSelect up to **25** channels, including any you want to keep. Submitting replaces the list and turns on automatic reading.",
       components: [
         new ActionRowBuilder<ChannelSelectMenuBuilder>().addComponents(menu),
       ],
@@ -65,7 +65,7 @@ const command: BotCommand = {
     } catch {
       await interaction.editReply({
         content:
-          "Channel selection expired. Nothing changed. Run `/config-channel-name` again to try again.",
+          "Time’s up. I kept your channels as they were. Run `/config-channel-name` to try again.",
         components: [],
       });
       return;
@@ -75,7 +75,7 @@ const command: BotCommand = {
     const member = await interaction.guild!.members.fetch(interaction.user.id);
     if (!member.permissions.has("Administrator")) {
       await interaction.editReply(
-        "You need Administrator permission to change Lerche's listening channels.",
+        "You need **Administrator** permission to change where I listen.",
       );
       return;
     }
@@ -87,7 +87,7 @@ const command: BotCommand = {
           channel.type !== ChannelType.GuildVoice)
       ) {
         await interaction.editReply(
-          "One of those channels is no longer available. Nothing changed; run `/config-channel-name` again.",
+          "One channel is unavailable, so I kept your old list. Run `/config-channel-name` to choose again.",
         );
         return;
       }
@@ -102,7 +102,7 @@ const command: BotCommand = {
       );
       if (!result.allowed) {
         await interaction.editReply(
-          `Lerche cannot use <#${channel.id}> because she is missing: ${result.missingPermissions.join(", ")}. Nothing changed. Fix its permissions and run \`/config-channel-name\` again.`,
+          `I need **${result.missingPermissions.join(", ")}** in <#${channel.id}>. Your list hasn’t changed. Give me access, then run \`/config-channel-name\` again.`,
         );
         return;
       }
@@ -115,7 +115,7 @@ const command: BotCommand = {
     });
     syncGuildTTSSettingsWithDB(settings, extendedGuild);
     await interaction.editReply(
-      `Lerche will listen in ${selection.values.map((id) => `<#${id}>`).join(", ")}.`,
+      `I’ll now read messages automatically in ${selection.values.map((id) => `<#${id}>`).join(", ")}.`,
     );
   },
 };

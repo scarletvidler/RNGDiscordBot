@@ -5,9 +5,7 @@ import { DBUpsertGuildTTSSettings } from "../../supabase/models/guilds.ts";
 const command: BotCommand = {
   data: new SlashCommandBuilder()
     .setName("toggle-tts-jingle")
-    .setDescription(
-      "Toggles the jingle that plays before the first TTS message.",
-    ),
+    .setDescription("Turn the jingle before the first message on or off."),
   requirements: {
     userPermissions: ["Administrator"],
   },
@@ -18,7 +16,9 @@ const command: BotCommand = {
     await DBUpsertGuildTTSSettings(extendedGuild.settings.tts);
 
     await interaction.editReply(
-      `The TTS jingle has been ${nextValue ? "enabled" : "disabled"} for this guild.`,
+      nextValue
+        ? "I’ll play a short jingle before the first message after a pause."
+        : "I’ll skip the jingle before reading messages.",
     );
   },
 };

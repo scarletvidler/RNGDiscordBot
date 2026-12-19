@@ -1,7 +1,6 @@
-import { MessageFlags, SlashCommandBuilder } from "discord.js";
+import { SlashCommandBuilder } from "discord.js";
 import type { BotCommand } from "../../types.ts";
 import { grantManualPlan } from "../../../supabase/models/manualPlans.ts";
-import { getErrorMessage } from "../../helpers/errors.ts";
 import {
   invalidateGuildRuntimeState,
   refreshGuildState,
@@ -34,7 +33,7 @@ const command: BotCommand = {
     ),
   requirements: { userPermissions: ["Administrator"] },
   async execute(interaction, client) {
-    await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+    await interaction.deferReply();
     if (
       interaction.guildId !== SUPPORT_GUILD_ID ||
       interaction.user.id !== client.ownerId
@@ -67,9 +66,9 @@ const command: BotCommand = {
         interaction.user.id,
         interaction.id,
       );
-    } catch (error) {
+    } catch {
       await interaction.editReply(
-        `Could not grant the subscription: ${getErrorMessage(error)}`,
+        "Could not grant the subscription: the request failed. Check the server’s access before retrying.",
       );
       return;
     }

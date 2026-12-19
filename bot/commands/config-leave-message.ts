@@ -10,14 +10,14 @@ const command: BotCommand = {
   data: new SlashCommandBuilder()
     .setName("config-leave-message")
     .setDescription(
-      "Choose whether Lerche speaks before leaving the voice channel.",
+      "Choose whether Lerche says goodbye before leaving voice chat.",
     )
     .setDefaultMemberPermissions(PermissionFlagsBits.Administrator)
     .addBooleanOption((option) =>
       option
         .setName("enabled")
         .setDescription(
-          "Enable the spoken leave message, or disable it to leave silently.",
+          "Turn on the goodbye message or turn it off to leave quietly.",
         )
         .setRequired(true),
     ),
@@ -39,8 +39,8 @@ const command: BotCommand = {
     }
     await interaction.editReply(
       enabled
-        ? "Lerche will play her leave message before leaving the voice channel."
-        : "Lerche will leave the voice channel silently.",
+        ? "I’ll say goodbye before leaving voice chat."
+        : "I’ll leave voice chat quietly.",
     );
   },
 };

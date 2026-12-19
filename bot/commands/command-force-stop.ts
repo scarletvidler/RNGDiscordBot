@@ -20,22 +20,18 @@ const command: BotCommand = {
     client: ExtendedClient,
     extendedGuild,
   ): Promise<void> {
-    await interaction.deferReply({
-      flags: MessageFlags.Ephemeral,
-    });
     if (!interaction.inCachedGuild()) {
-      await interaction.editReply(
+      await interaction.reply(
         "Well, that shouldn't happen. Lerche doesn't think your server exists. Please reinstall her. If this error contuines, please reach out on the support server: https://discord.gg/EvRpWuj7We",
       );
       return;
     }
 
+    await interaction.deferReply({ flags: MessageFlags.Ephemeral });
     let voiceInstance = client.activeVoiceConnections.get(interaction.guildId!);
 
     if (!voiceInstance) {
-      await interaction.editReply(
-        "No active TTS playback found in this guild.",
-      );
+      await interaction.editReply("I’m not playing anything right now.");
       return;
     }
 
@@ -44,7 +40,7 @@ const command: BotCommand = {
       playDisconnectSound: false,
     });
 
-    await interaction.editReply("TTS playback stopped and queue cleared.");
+    await interaction.editReply("I’ve stopped playback and cleared the queue.");
   },
 };
 

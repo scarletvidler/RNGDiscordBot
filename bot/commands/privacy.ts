@@ -8,7 +8,7 @@ const command: BotCommand = {
   async execute(interaction) {
     await interaction.reply({
       content: "[Read the privacy policy](https://www.lerche.app/privacy)",
-      flags: MessageFlags.Ephemeral | MessageFlags.SuppressEmbeds,
+      flags: MessageFlags.SuppressEmbeds,
       allowedMentions: { parse: [] },
     });
   },

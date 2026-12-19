@@ -188,9 +188,9 @@ test("voice commands resolve copied models while enforcing package access before
   assert.match(replies.at(-1)!, /not included in this server's package/);
   selectedModel = "elevenlabs:eleven_v3";
   await execute(defaultVoice);
-  assert.match(replies.at(-1)!, /voice selection/);
+  assert.match(replies.at(-1)!, /plan supports presets/);
   await execute(personalVoice);
-  assert.match(replies.at(-1)!, /voice selection/);
+  assert.match(replies.at(-1)!, /doesn’t include personal voices/);
 
   policyName = "starterGuild";
   for (const command of [defaultVoice, personalVoice]) {
@@ -198,11 +198,16 @@ test("voice commands resolve copied models while enforcing package access before
     await execute(command);
     assert.match(
       replies.at(-1)!,
-      command === defaultVoice ? /not included/ : /voice selection/,
+      command === defaultVoice
+        ? /not included/
+        : /doesn’t include personal voices/,
     );
     selectedModel = "not a model";
     await execute(command);
-    assert.match(replies.at(-1)!, /not supported/);
+    assert.match(
+      replies.at(-1)!,
+      command === defaultVoice ? /don’t recognize that model/ : /not supported/,
+    );
   }
 
   policyName = "plusGuild";
@@ -211,7 +216,7 @@ test("voice commands resolve copied models while enforcing package access before
     await execute(command);
     assert.match(
       replies.at(-1)!,
-      command === defaultVoice ? /not included/ : /unavailable/,
+      command === defaultVoice ? /not included/ : /isn’t available here/,
     );
   }
   allowWrite = true;
@@ -459,7 +464,7 @@ test("setup requires consent, saves only authorized channel lists and rolls back
   assert.deepEqual(success.deleted, []);
   assert.equal(writes.at(-1)!.confirmed_18_plus_only, true);
   assert.equal("updates_channel_id" in writes.at(-1)!, false);
-  assert.match(success.replies.at(-1)!, /Lerche is ready/);
+  assert.match(success.replies.at(-1)!, /Setup saved/);
   assert.deepEqual(
     writes.at(-1)!.tts_channel_ids,
     ["text"],
@@ -501,10 +506,10 @@ test("setup requires consent, saves only authorized channel lists and rolls back
     { blockedChannel: "voice", fixPermissionsOnRetry: true },
   );
   assert.ok(
-    retried.replies.some((reply) => reply.includes("cannot use <#voice>")),
+    retried.replies.some((reply) => /I need .* in <#voice>/.test(reply)),
   );
   assert.deepEqual(writes.at(-1)!.tts_channel_ids, ["text", "voice"]);
-  assert.match(retried.replies.at(-1)!, /Lerche is ready/);
+  assert.match(retried.replies.at(-1)!, /Setup saved/);
 
   let previousWrites = writes.length;
   const invalid = await run(
@@ -524,7 +529,7 @@ test("setup requires consent, saves only authorized channel lists and rolls back
   );
   assert.equal(writes.length, previousWrites);
   assert.ok(
-    invalid.replies.some((reply) => reply.includes("cannot use <#voice>")),
+    invalid.replies.some((reply) => /I need .* in <#voice>/.test(reply)),
   );
 
   for (const options of [{ blockedChannel: "voice" }, { admin: false }]) {
@@ -560,7 +565,7 @@ test("setup requires consent, saves only authorized channel lists and rolls back
   );
   assert.deepEqual(failed.created, ["new-0"]);
   assert.deepEqual(failed.deleted, ["new-0"]);
-  assert.match(failed.replies.at(-1)!, /save failed/);
+  assert.match(failed.replies.at(-1)!, /Something went wrong during setup/);
 
   assert.equal(eleven.mock.callCount(), 0);
   assert.equal(fish.mock.callCount(), 0);
