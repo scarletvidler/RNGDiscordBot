@@ -4,7 +4,7 @@ Updated: 19 December 2026.
 
 ## Who operates Lerche and how to contact us
 
-Lerche is maintained by the RNGDiscordBot project maintainers. Contact us through [Lerche's support server](https://discord.gg/XMznfREnuH). Ask a maintainer for a private conversation about access, correction, deletion, or a privacy concern. Do not post private message text or personal information in public support channels. The same contact is available through `/privacy` and `/help`.
+Lerche is maintained by the RNGDiscordBot project maintainers. Contact us through [Lerche's support server](https://discord.gg/XMznfREnuH). Ask a maintainer for a private conversation about access, correction, deletion, or a privacy concern. Do not post private message text or personal information in public support channels. The same contact is available through `/help`.
 
 ## Messages and speech
 

@@ -1,5 +1,4 @@
 export const PRIVACY_POLICY_URL = "https://www.lerche.app/privacy";
-export const PRIVACY_SUPPORT_URL = "https://discord.gg/XMznfREnuH";
 
 export const PRIVACY_NOTICE =
   "Lerche sends text selected for speech to ElevenLabs or Fish Audio and plays the audio in voice. " +

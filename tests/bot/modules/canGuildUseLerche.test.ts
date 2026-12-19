@@ -676,7 +676,9 @@ test("fresh guild bans block commands/messages, disconnect voice, and allow unba
   );
   assert.equal(replies.length, 2);
   const { content } = replies[1] as { content: string };
-  assert.match(content, /delete your data/);
-  assert.match(content, /https:\/\/discord\.gg\//);
+  assert.equal(
+    content,
+    "[Read the privacy policy](https://www.lerche.app/privacy)",
+  );
   assert.equal(executed, 1);
 });
