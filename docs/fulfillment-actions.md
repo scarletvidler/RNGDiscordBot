@@ -77,7 +77,7 @@ owner and support-server check in the command.
 The bot owner can run `/grant-lifetime-features guild_id:<server>` in the support
 server to give an installed guild **Legacy Supporter** access. It uses the current
 Plus IAM feature policy, including future changes: all integrated Plus models,
-custom voices, emotion tags, no Lerche character cap, and no voting requirement.
+custom voices, emotion tags and no Lerche character cap.
 
 This is a permanent feature grant, not a subscription. It creates no tokens,
 monthly refills, or rollover entitlement, and does not set the active-subscription

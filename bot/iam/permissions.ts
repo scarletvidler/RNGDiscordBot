@@ -12,10 +12,7 @@ export function allow(
   return { permission, moduleIds };
 }
 
-export function limit<T extends "maxCharacters" | "voteIntervalHours">(
-  permission: T,
-  value: number | null,
-) {
+export function limit(permission: "maxCharacters", value: number | null) {
   return { permission, value };
 }
 
