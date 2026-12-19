@@ -16,7 +16,7 @@ Entry format:
 
 - [confirmed] Keep Discord replies conversational and easy to read. Say “contact our support team” when someone needs help. Scope: Lerche’s Discord commands. Source: user asked for plain language in /privacy and corrected “contact the maintainers”. Updated: 2026-12-19.
 
-- [confirmed] Offer Lerche’s usual voice on Free during setup. Ask “Use default voice?” with Yes and No buttons, then show described alternatives only if the admin chooses No. Scope: server voice setup. Source: user requested an explicit default choice and descriptions for the other voices. Updated: 2026-12-15.
+- [confirmed] Skip voice selection in `/tts-install`. Start with Lerche’s usual voice on ElevenLabs or the provider default on Fish Audio. Keep voice choices available through `/config-default-voice` and personal voice commands. Scope: server voice setup. Source: user removed the “Use default voice?” question from setup only. Updated: 2026-12-19.
 
 - [confirmed] Explain the top-level idea first, then talk through concepts clearly with complete wording, connected reasoning, and concrete examples. Do not sacrifice understanding for brevity. Follow the top-level introduction with a visualization for any long explanation. Scope: Lerche discussions and technical explanations; see the communication guidance in AGENTS.md. Source: user found the ABAC explanation unclear and explicitly requested clearer conceptual explanations and visuals for long explanations. Updated: 2026-11-28.
 
