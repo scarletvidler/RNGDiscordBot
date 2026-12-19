@@ -18,13 +18,13 @@ import { getTopGgApi } from "../modules/topGg.ts";
 import type { BotCommand } from "../types.ts";
 
 const limitReached =
-  "This server can’t claim another vote reward this month. The limit resets on the first at midnight UTC.";
+  "This server has reached its monthly vote limit. You can claim again on the **1st at midnight UTC**.";
 
 const command: BotCommand = {
   data: new SlashCommandBuilder()
     .setName("vote")
     .setDescription(
-      `Vote for Lerche on Top.gg and claim ${VOTE_REWARD} bonus tokens for this server.`,
+      `Vote on Top.gg and claim ${VOTE_REWARD} shared tokens for this server.`,
     ),
   async execute(interaction, _client, guild) {
     if (!interaction.inCachedGuild() || interaction.guildId !== guild.id)
@@ -33,20 +33,27 @@ const command: BotCommand = {
     if (!api) {
       await interaction.reply({
         content:
-          "Vote rewards are unavailable right now. You can still use TTS with your existing tokens.",
+          "Vote rewards are offline for now. You can still use TTS with the tokens you have.",
         flags: MessageFlags.Ephemeral,
       });
       return;
     }
 
-    await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+    await interaction.deferReply({});
+    // The public voting prompt cannot be edited into a private reply.
+    async function privateNotice(content: string) {
+      await interaction.deleteReply().catch(() => undefined);
+      await interaction.followUp({ content, flags: MessageFlags.Ephemeral });
+    }
     const earned = await getVoteEarnings(guild.id).catch(() => null);
-    if (earned === null || earned + VOTE_REWARD > MONTHLY_VOTE_CAP) {
-      await interaction.editReply(
-        earned === null
-          ? "I couldn’t check this server’s rewards. Please try again in a moment."
-          : limitReached,
+    if (earned === null) {
+      await privateNotice(
+        "I couldn’t check this server’s rewards. Try `/vote` again in a moment.",
       );
+      return;
+    }
+    if (earned + VOTE_REWARD > MONTHLY_VOTE_CAP) {
+      await interaction.editReply({ content: limitReached });
       return;
     }
 
@@ -62,29 +69,46 @@ const command: BotCommand = {
         .setStyle(ButtonStyle.Primary),
     );
     const message = await interaction.editReply({
-      content: `Vote for me on Top.gg, then press **Claim ${VOTE_REWARD} tokens** here while your vote is active. Each vote can help one server.\n\nThis server has earned **${earned.toLocaleString("en-US")} of ${MONTHLY_VOTE_CAP.toLocaleString("en-US")} bonus tokens** this month (UTC). Everyone shares them. Voting is optional.`,
+      content: [
+        `**${earned.toLocaleString("en-US")} / ${MONTHLY_VOTE_CAP.toLocaleString("en-US")}** shared bonus tokens earned this month (UTC)`,
+        "1. Vote for me on **Top.gg**.",
+        `2. Come back and press **Claim ${VOTE_REWARD} tokens** while your vote is active.`,
+        "Voting is optional. Each vote rewards one server.",
+      ].join("\n"),
       components: [buttons],
     });
     const claim = await message
       .awaitMessageComponent({
         componentType: ComponentType.Button,
-        filter: (button) =>
-          button.customId === id &&
-          button.user.id === interaction.user.id &&
-          button.guildId === guild.id,
+        filter: (button) => {
+          if (button.customId !== id || button.guildId !== guild.id)
+            return false;
+          if (button.user.id === interaction.user.id) return true;
+          void button
+            .reply({
+              content: "Run `/vote` to claim your own vote.",
+              flags: MessageFlags.Ephemeral,
+            })
+            .catch(() => undefined);
+          return false;
+        },
         time: 10 * 60_000,
       })
       .catch(() => null);
     if (!claim) {
-      await interaction.editReply({
-        content: "Run `/vote` again to claim your active vote.",
-        components: [],
-      });
+      await privateNotice(
+        "This button expired. Run `/vote` again to claim an active vote.",
+      );
       return;
     }
 
-    await claim.update({ content: "Checking your vote…", components: [] });
+    await claim.reply({
+      content: "I’m checking your vote…",
+      flags: MessageFlags.Ephemeral,
+    });
+    await interaction.editReply({ components: [] }).catch(() => undefined);
     let content: string;
+    let announce = false;
     try {
       const vote = await Promise.race([
         api.getVote(interaction.user.id),
@@ -97,7 +121,7 @@ const command: BotCommand = {
         !(vote.votedAt.getTime() <= now && now < vote.expiresAt.getTime())
       ) {
         content =
-          "I couldn’t find an active vote yet. If you just voted, wait a moment and run `/vote` again.";
+          "I can’t see an active vote yet. Just voted? Wait a moment, then try `/vote` again.";
       } else {
         const { status, state } = await claimVote(
           guild.id,
@@ -105,20 +129,28 @@ const command: BotCommand = {
           vote,
         );
         applyGuildTokenState(guild, state);
+        announce = status === "full" || status === "credited";
         if (status === "full") {
           content = limitReached;
         } else if (status === "claimed") {
           content =
-            "You’ve already claimed this vote. Each vote can reward one server once.";
+            "You’ve already used this vote. Each vote can reward just one server.";
         } else {
-          content = `Thanks for voting! I added **${VOTE_REWARD} Lerche Tokens** to this server. You now have **${state.token_balance.toLocaleString("en-US")}** available to share.`;
+          content = `Thanks for voting! I’ve added **${VOTE_REWARD} Lerche Tokens** to this server.\n**Shared balance** · ${state.token_balance.toLocaleString("en-US")} tokens`;
         }
       }
     } catch {
       content =
-        "I couldn’t confirm your reward right now. Please run `/vote` again in a moment. You won’t be credited twice.";
+        "I couldn’t confirm your reward. Try `/vote` again shortly. The same vote won’t count twice.";
+      announce = false;
     }
-    await interaction.editReply({ content });
+    if (announce) {
+      await interaction.editReply({ content, components: [] });
+      await claim.deleteReply().catch(() => undefined);
+    } else {
+      await claim.editReply(content);
+      await interaction.deleteReply().catch(() => undefined);
+    }
   },
 };
 

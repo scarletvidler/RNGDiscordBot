@@ -22,11 +22,13 @@ Admins on every plan can choose a preset voice. Basic and Plus also include emot
 
 You can use TTS on any plan without voting as long as your server has enough tokens. Any member can earn extra tokens for the server, even when its balance is zero.
 
-1. Run `/vote` in the server you want to help.
+1. Run `/vote` in the server you want to help. Everyone in the channel can see the prompt, but only you can claim your vote.
 2. Select **Vote on Top.gg** and vote for Lerche. If you already have an active vote, skip this step.
 3. Return to Discord and press **Claim 200 tokens** while your vote is active. If the buttons have expired, run `/vote` again.
 
-Each vote gives **200 Lerche Tokens** to one server. Everyone shares the tokens, and several members can contribute. Each server can earn **3,000 bonus tokens** (15 votes) per calendar month. The limit resets at midnight UTC on the first of the month. Tokens you already earned do not expire.
+Each vote gives **200 Lerche Tokens** to one server. Lerche shares the new balance and monthly limit notices in the channel. Only you see the vote check and any errors.
+
+Everyone shares the tokens, and several members can contribute. Each server can earn **3,000 bonus tokens** (15 votes) per calendar month. The limit resets at midnight UTC on the first of the month. Tokens you already earned do not expire.
 
 Billing months follow your subscription date. Administrators can check the server’s current plan and remaining tokens with `/info-token-count`.
 

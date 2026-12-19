@@ -74,7 +74,7 @@ export type Database = {
           guild_id: string
           id: string
           message_id: string | null
-          raw_message: string
+          raw_message: string | null
           spoken_message: string | null
           tts_mode: string
           user_id: string | null
@@ -86,7 +86,7 @@ export type Database = {
           guild_id: string
           id?: string
           message_id?: string | null
-          raw_message: string
+          raw_message?: string | null
           spoken_message?: string | null
           tts_mode?: string
           user_id?: string | null
@@ -98,7 +98,7 @@ export type Database = {
           guild_id?: string
           id?: string
           message_id?: string | null
-          raw_message?: string
+          raw_message?: string | null
           spoken_message?: string | null
           tts_mode?: string
           user_id?: string | null
@@ -176,6 +176,7 @@ export type Database = {
           listen_role_id: string | null
           replies_enabled: boolean
           room_prefix_enabled: boolean
+          t_prefix_enabled: boolean
           confirmed_18_plus_only: boolean
           updates_channel_id: string | null
           setup_completed_at: string | null
@@ -197,6 +198,7 @@ export type Database = {
           listen_role_id?: string | null
           replies_enabled?: boolean
           room_prefix_enabled?: boolean
+          t_prefix_enabled?: boolean
           confirmed_18_plus_only?: boolean
           updates_channel_id?: string | null
           setup_completed_at?: string | null
@@ -218,6 +220,7 @@ export type Database = {
           listen_role_id?: string | null
           replies_enabled?: boolean
           room_prefix_enabled?: boolean
+          t_prefix_enabled?: boolean
           confirmed_18_plus_only?: boolean
           updates_channel_id?: string | null
           setup_completed_at?: string | null
@@ -465,6 +468,10 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      privacy_delete_user_profile: {
+        Args: { subject: string }
+        Returns: undefined
+      }
       monetization_reconcile_fulfillment: {
         Args: { app: string; entitlement: string }
         Returns: Json

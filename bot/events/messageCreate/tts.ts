@@ -11,10 +11,33 @@ import { getErrorMessage } from "../../helpers/errors.ts";
 import { refreshGuildState } from "../../modules/refreshGuildState.ts";
 import { replyToTtsMessage } from "./replyToTtsMessage.ts";
 
+function readPrefix(message: TTSInput): TTSInput {
+  if (message.commandInteraction || !/^\/t(?:\s|$)/i.test(message.content))
+    return message;
+
+  // Discord caches the original message. Keep its content intact.
+  return {
+    id: message.id,
+    guild: message.guild,
+    guildId: message.guildId,
+    channel: message.channel,
+    channelId: message.channelId,
+    client: message.client,
+    author: message.author,
+    member: message.member,
+    mentions: message.mentions,
+    pinned: message.pinned,
+    reply: message.reply?.bind(message),
+    content: message.content.slice(2).trim(),
+    prefixed: true,
+  };
+}
+
 export async function handleTtsMessage(
-  message: TTSInput,
+  input: TTSInput,
   client: ExtendedClient,
 ): Promise<void> {
+  const message = readPrefix(input);
   try {
     if (!(await isValidTTS(message))) return;
 

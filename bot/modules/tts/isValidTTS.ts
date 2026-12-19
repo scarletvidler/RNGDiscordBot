@@ -8,30 +8,24 @@ export default async function isValidTTS(message: TTSInput): Promise<boolean> {
   const guild = ClientInstance.installedGuilds.find(
     (g) => g.id === message.guildId,
   );
-  const ttsChannel = guild?.settings.tts.tts_channel_name || "tts";
-  const ttsChannelIds = guild?.settings.tts.tts_channel_ids;
-  const roomPrefixEnabled = guild?.settings.tts.room_prefix_enabled ?? false;
-
   if (message.pinned) return false;
   if (!guild?.settings.tts.setup_completed_at) return false;
 
-  if (roomPrefixEnabled) {
-    if (!message.commandInteraction) return false;
-  } else if (
-    ttsChannelIds
-      ? !ttsChannelIds.includes(message.channel.id)
-      : message.channel.name !== ttsChannel
-  ) {
-    return false;
+  const settings = guild.settings.tts;
+  if (message.commandInteraction) {
+    if (!settings.room_prefix_enabled || settings.t_prefix_enabled)
+      return false;
+  } else if (message.prefixed) {
+    if (!settings.t_prefix_enabled || !message.content) return false;
+  } else {
+    if (settings.room_prefix_enabled) return false;
+    const listening = settings.tts_channel_ids
+      ? settings.tts_channel_ids.includes(message.channel.id)
+      : message.channel.name === (settings.tts_channel_name || "tts");
+    if (!listening) return false;
   }
 
-  if (shouldIgnoreMessage(message.content)) {
-    if (message.commandInteraction)
-      throw new Error(
-        "That text contains a mention or marker Lerche does not read.",
-      );
-    return false;
-  }
+  if (shouldIgnoreMessage(message.content)) return false;
 
   const listenRoleId = guild.settings.tts.listen_role_id;
   const canUseTTS =
@@ -99,11 +93,9 @@ function hasAnyImage(message: TTSInput): boolean {
 }
 
 export function shouldIgnoreMessage(content: string): boolean {
-  try {
-    const ignoredWords = ["@everyone", "@here", "lIgnore", "lignore"];
-    return ignoredWords.some((word) => content.includes(word));
-  } catch (error) {
-    console.error("Error checking if message should be ignored:", error);
-    return false;
-  }
+  return (
+    content.includes("@everyone") ||
+    content.includes("@here") ||
+    /lignore/i.test(content)
+  );
 }

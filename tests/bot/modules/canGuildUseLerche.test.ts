@@ -5,6 +5,8 @@ import { canGuildUseLerche } from "../../../bot/modules/canGuildUseLerche.ts";
 import { executeCommandSafely } from "../../../bot/events/interactionCreate/executeCommand.ts";
 import { ensureCommandPermissions } from "../../../bot/events/interactionCreate/permissions.ts";
 import messageEvent from "../../../bot/events/messageCreate/index.event.ts";
+import { handleTtsMessage } from "../../../bot/events/messageCreate/tts.ts";
+import togglePrefix from "../../../bot/commands/toggle-t-prefix.ts";
 import grantSubscription from "../../../bot/commands/super-admin/sa-grant-subscription.ts";
 import grantLifetimeFeatures from "../../../bot/commands/super-admin/sa-grant-lifetime-features.ts";
 import type {
@@ -13,8 +15,9 @@ import type {
   TTSInput,
 } from "../../../bot/types.ts";
 import type { ChatInputCommandInteraction, Message } from "discord.js";
-import { Collection } from "discord.js";
+import { Collection, MessageFlags } from "discord.js";
 import speak from "../../../bot/commands/t.ts";
+import privacy from "../../../bot/commands/privacy.ts";
 import ClientInstance from "../../../bot/modules/ClientInstance.ts";
 import { TTSInstance } from "../../../bot/modules/tts/TTSInstance.ts";
 import { freeGuild, plusGuild } from "../../../bot/iam/policies.ts";
@@ -46,15 +49,32 @@ test("only a verified active vote can credit the requesting member’s server", 
     settings: { logging: { token_balance: 0 } },
   } as unknown as ExtendedClient["installedGuilds"][number];
   const replies: string[] = [];
+  let privatePrompt = false;
+  let privateResult = false;
   const interaction = {
     id: "300",
     guildId: guild.id,
     applicationId: "100",
     user: { id: "800" },
     inCachedGuild: () => true,
-    deferReply: async () => {},
-    editReply: async (reply: string | { content: string }) => {
-      replies.push(typeof reply === "string" ? reply : reply.content);
+    reply: async ({ content }: { content: string }) => replies.push(content),
+    deferReply: async ({ flags }: { flags?: number }) => {
+      privatePrompt = flags === MessageFlags.Ephemeral;
+    },
+    deleteReply: async () => {},
+    followUp: async ({
+      content,
+      flags,
+    }: {
+      content: string;
+      flags?: number;
+    }) => {
+      privateResult = flags === MessageFlags.Ephemeral;
+      replies.push(content);
+    },
+    editReply: async ({ content }: { content?: string }) => {
+      if (content) replies.push(content);
+      privateResult = privatePrompt;
       return {
         awaitMessageComponent: async ({
           filter,
@@ -65,7 +85,14 @@ test("only a verified active vote can credit the requesting member’s server", 
             customId: "claim-vote:300",
             user: interaction.user,
             guildId: guild.id,
-            update: async () => {},
+            reply: async ({ flags }: { flags: number }) => {
+              assert.equal(flags, MessageFlags.Ephemeral);
+            },
+            deleteReply: async () => {},
+            editReply: async (content: string) => {
+              privateResult = true;
+              replies.push(content);
+            },
           };
           assert.equal(filter({ ...button, user: { id: "900" } }), false);
           assert.equal(filter({ ...button, guildId: "501" }), false);
@@ -112,6 +139,8 @@ test("only a verified active vote can credit the requesting member’s server", 
   await run();
   assert.equal(claims.length, 0);
   assert.match(replies.at(-1)!, /active vote/);
+  assert.equal(privatePrompt, false);
+  assert.equal(privateResult, true);
   expiresAt = new Date(Date.now() + 60_000);
   await run();
   assert.deepEqual(checks, ["800", "800"]);
@@ -130,9 +159,11 @@ test("only a verified active vote can credit the requesting member’s server", 
   ]);
   assert.equal(guild.settings.logging.token_balance, 200);
   assert.match(replies.at(-1)!, /added.*200/);
+  assert.equal(privateResult, false);
   earned = 2900; // A previous 100-token claim leaves too little room for another vote.
   await run();
-  assert.match(replies.at(-1)!, /limit resets/);
+  assert.match(replies.at(-1)!, /monthly vote limit/);
+  assert.equal(privateResult, false);
   assert.equal(checks.length, 2);
   assert.equal(claims.length, 1);
 });
@@ -208,6 +239,7 @@ test("listening channels and /t enforce guild isolation, roles and IAM length be
       voice: { channelId: "650", channel: { id: "650" } },
     },
     inCachedGuild: () => true,
+    reply: async (reply: { content: string }) => replies.push(reply.content),
     deferReply: async () => {},
     editReply: async (reply: string | { content: string }) => {
       replies.push(typeof reply === "string" ? reply : reply.content);
@@ -247,6 +279,7 @@ test("listening channels and /t enforce guild isolation, roles and IAM length be
       guild,
     );
   const message = {
+    id: "901",
     guildId: "500",
     guild: interaction.guild,
     channel: { id: "600", name: "tts" },
@@ -299,6 +332,9 @@ test("listening channels and /t enforce guild isolation, roles and IAM length be
   await execute();
   assert.match(replies.pop()!, /role required/);
   roles.set("700", { name: "Speaker" });
+  text = "skip this LiGnOrE";
+  await execute();
+  assert.match(replies.pop()!, /skipped/);
   text = "a".repeat(301);
   await execute();
   assert.match(replies.pop()!, /maximum length of 300/);
@@ -321,6 +357,70 @@ test("listening channels and /t enforce guild isolation, roles and IAM length be
   assert.match(replies[0], /Hello everyone/);
   assert.match(replies.at(-1)!, /another voice channel/);
   assert.equal(replies.length, 2);
+
+  client.activeVoiceConnections.clear();
+  guild.settings.tts.room_prefix_enabled = false;
+  guild.settings.tts.tts_channel_ids = ["600"];
+  t.mock.method(getSupabaseAdmin()!, "from", () => ({
+    upsert: (changes: object) => ({
+      select: () => ({
+        single: async () => ({ data: { ...guild.settings.tts, ...changes } }),
+      }),
+    }),
+  }));
+  const toggle = () =>
+    togglePrefix.execute(
+      interaction as unknown as ChatInputCommandInteraction,
+      client,
+      guild,
+    );
+  const spoken: string[] = [];
+  t.mock.method(
+    TTSInstance,
+    "create",
+    async (input: TTSInput) =>
+      ({
+        run: async () => {
+          spoken.push(input.content);
+        },
+      }) as TTSInstance,
+  );
+  const send = (content: string, id = "602") => {
+    message.channel.id = id;
+    return handleTtsMessage({ ...message, content, channelId: id }, client);
+  };
+
+  await send("/t disabled");
+  await toggle();
+  await execute();
+  assert.match(replies.at(-1)!, /normal message/);
+  for (const content of [
+    "ordinary",
+    "/tts hello",
+    "/t",
+    "/t hello LiGnOrE",
+    "/t " + "x".repeat(301),
+  ]) {
+    await send(content);
+  }
+  await send("LIGNORE this", "600");
+  roles.clear();
+  await send("/t no role");
+  roles.set("700", { name: "Speaker" });
+  await send("ordinary", "600");
+  await send("/t only once", "600");
+  await send("/t " + "x".repeat(300));
+  guild.settings.tts.room_prefix_enabled = true;
+  await send("room mode", "600");
+  await send("/t room mode");
+  await toggle();
+  await send("/t disabled again");
+  assert.deepEqual(spoken, [
+    "ordinary",
+    "only once",
+    "x".repeat(300),
+    "room mode",
+  ]);
 });
 
 test("a listener outside voice gets a join prompt unless confirmations are off", async () => {
@@ -640,4 +740,22 @@ test("fresh guild bans block commands/messages, disconnect voice, and allow unba
   await executeCommandSafely(interaction, command, client);
   assert.equal(executed, 1);
   assert.equal(replies.length, 1);
+  // Privacy requests remain reachable without service access or a working DB.
+  failure = new Error("Database unavailable");
+  await executeCommandSafely(
+    { ...interaction, commandName: "privacy" } as ChatInputCommandInteraction,
+    privacy,
+    client,
+  );
+  assert.equal(replies.length, 2);
+  const reply = replies[1] as { content: string; flags: number };
+  assert.equal(
+    reply.content,
+    "[Read the privacy policy](https://www.lerche.app/privacy)",
+  );
+  assert.equal(
+    reply.flags,
+    MessageFlags.Ephemeral | MessageFlags.SuppressEmbeds,
+  );
+  assert.equal(executed, 1);
 });

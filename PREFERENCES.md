@@ -10,7 +10,13 @@ Entry format:
 
 ## Communication
 
-- [confirmed] Offer Lerche’s usual voice on Free during setup. Ask “Use default voice?” with Yes and No buttons, then show described alternatives only if the admin chooses No. Scope: server voice setup. Source: user requested an explicit default choice and descriptions for the other voices. Updated: 2026-12-15.
+- [confirmed] Keep privacy information out of `/tts-install`. The private `/privacy` reply should contain only [Read the privacy policy](https://www.lerche.app/privacy), without a preview. Scope: Discord setup and privacy commands. Source: user requested a link-only reply and no privacy text during setup. Updated: 2026-12-19.
+
+- [confirmed] Never link users to Lerche’s repository. Use https://www.lerche.app/privacy for the privacy policy. Scope: all public Lerche messages and links. Source: user corrected the policy link in PR #3. Updated: 2026-12-19.
+
+- [confirmed] Keep Discord replies conversational and easy to read. Say “contact our support team” when someone needs help. Scope: Lerche’s Discord commands. Source: user asked for plain language in /privacy and corrected “contact the maintainers”. Updated: 2026-12-19.
+
+- [confirmed] Skip voice selection in `/tts-install`. Start with Lerche’s usual voice on ElevenLabs or the provider default on Fish Audio. Keep voice choices available through `/config-default-voice` and personal voice commands. Scope: server voice setup. Source: user removed the “Use default voice?” question from setup only. Updated: 2026-12-19.
 
 - [confirmed] Explain the top-level idea first, then talk through concepts clearly with complete wording, connected reasoning, and concrete examples. Do not sacrifice understanding for brevity. Follow the top-level introduction with a visualization for any long explanation. Scope: Lerche discussions and technical explanations; see the communication guidance in AGENTS.md. Source: user found the ABAC explanation unclear and explicitly requested clearer conceptual explanations and visuals for long explanations. Updated: 2026-11-28.
 
@@ -91,5 +97,7 @@ Entry format:
 ## Guild data lifecycle
 
 - [confirmed] Delete chat logs and TTS settings when their parent guild is explicitly deleted, using cascading foreign keys to match the uninstall command. Scope: guild database deletion; ordinary guild leave events retain records. Source: user selected cascading deletion when restoring guild relationships. Updated: 2026-11-07.
+
+- [confirmed] Keep TTS chat-log rows for usage counts. Run cleanup once daily to clear the user ID and both original and spoken text on rows aged 30 days or more while retaining the other fields. Scope: guild_chat_logs. Source: user revised PR #3 retention requirements. Updated: 2026-12-19.
 
 Add further preferences under concise topic headings as they are learned. Do not populate this file with assumptions just to fill sections.

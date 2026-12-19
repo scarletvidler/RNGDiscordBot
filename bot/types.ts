@@ -29,6 +29,7 @@ export type TTSInput = Pick<
 > & {
   mentions: Pick<Message["mentions"], "users">;
   commandInteraction?: ChatInputCommandInteraction<"cached">;
+  prefixed?: boolean;
   pinned?: boolean;
   attachments?: Message["attachments"];
   embeds?: Message["embeds"];
