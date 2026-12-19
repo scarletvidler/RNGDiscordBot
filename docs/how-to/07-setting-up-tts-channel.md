@@ -2,6 +2,8 @@
 
 Run `/tts-install` to let Lerche create a text channel or select several existing text and voice channels. For example, she can listen to both `#tts-chat` and the text chat inside your General voice channel.
 
+When using existing channels in `/tts-install`, choose all the channels you want and press **Confirm channels**. If Lerche can't access one, grant the missing permission or remove that channel, then press **Confirm channels** again. Nothing is saved until you confirm the full setup.
+
 Admins can change this with:
 
 `/config-channel-name`

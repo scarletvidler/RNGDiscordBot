@@ -1,14 +1,14 @@
 # TTS - Set Lerche's Voices Up
 
-Lerche uses the server's default voice for users who have not chosen their own.
+New servers start with ElevenLabs v3. Every plan includes v3 and Flash v2.5. If your server already uses another model, an admin can switch to v3 with `/config-default-voice`.
 
 Admins can set the default model and voice ID with:
 
 `/config-default-voice model: <model> voice-id: <voice ID>`
 
-The voice ID is optional. If omitted, Lerche uses the configured default voice for the selected provider. Start typing a voice name or ID in the voice option to see the available presets for that provider.
+Leave the voice ID blank to use Lerche’s usual voice on ElevenLabs or Hannah on Fish Audio. To find another voice, type a name, voice ID or description such as `gentle` in the voice option.
 
-Every package can choose from three male and three female preset voices for Fish and ElevenLabs. Custom voice IDs still require a package that includes custom voice selection. The default voice for both providers is female.
+Admins can choose from three male and three female preset voices for each provider on their plan. The default voice for both providers is female. Lerche uses the server's default voice for anyone who hasn't chosen a personal voice.
 
 On packages with custom voice selection, each user can set their own model and voice ID with:
 

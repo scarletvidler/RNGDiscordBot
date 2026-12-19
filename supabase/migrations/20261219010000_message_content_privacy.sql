@@ -1,20 +1,23 @@
--- Retire transcript storage without breaking older bot versions during rollout.
--- Applying this migration permanently deletes historical chat-log rows.
 begin;
 
-delete from public.guild_chat_logs;
+alter table public.guild_chat_logs alter column raw_message drop not null;
 
-create function public.discard_retired_chat_log()
-returns trigger language plpgsql set search_path = '' as $$
-begin
-  return null;
-end;
+create index guild_chat_logs_pending_redaction_idx on public.guild_chat_logs (created_at)
+  where user_id is not null or raw_message is not null or spoken_message is not null;
+
+create schema if not exists private;
+create function private.redact_expired_chat_logs()
+returns void language sql security invoker set search_path = '' as $$
+  update public.guild_chat_logs
+    set user_id = null, raw_message = null, spoken_message = null
+    where created_at <= now() - interval '720 hours'
+      and (user_id is not null or raw_message is not null or spoken_message is not null);
 $$;
-revoke all on function public.discard_retired_chat_log()
+revoke all on function private.redact_expired_chat_logs()
   from public, anon, authenticated, service_role;
-create trigger discard_retired_chat_log
-  before insert or update on public.guild_chat_logs
-  for each row execute function public.discard_retired_chat_log();
+
+-- Catch up existing logs immediately, even if the bot is offline.
+select private.redact_expired_chat_logs();
 
 -- Preserve membership keys and game progress, but discard unused snapshots.
 update public.guild_members
@@ -37,7 +40,9 @@ begin
   if subject is null or subject !~ '^[0-9]{1,20}$' then
     raise exception 'A Discord user ID is required';
   end if;
-  delete from public.guild_chat_logs where user_id = subject;
+  update public.guild_chat_logs
+    set user_id = null, raw_message = null, spoken_message = null
+    where user_id = subject;
   delete from public.guild_voices where owner_type = 'user' and owner_id = subject;
   delete from public.discord_users where id = subject;
 end;

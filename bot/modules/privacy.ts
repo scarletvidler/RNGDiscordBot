@@ -4,4 +4,4 @@ export const PRIVACY_SUPPORT_URL = "https://discord.gg/XMznfREnuH";
 
 export const PRIVACY_NOTICE =
   "Lerche sends text selected for speech to ElevenLabs or Fish Audio and plays the audio in voice. " +
-  "She does not save speech transcripts in her database. Use `/privacy` for details and data deletion requests.";
+  "She logs your user ID and the original and spoken text. After 30 days, she clears those fields and keeps usage details. Use `/privacy` for details and data deletion requests.";

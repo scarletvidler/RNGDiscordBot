@@ -395,6 +395,25 @@ test("monetization uses queued model functions and Discord.js recovery", async (
   );
 
   await t.test(
+    "recovery accepts a retired SKU only from the same application's catalog",
+    async () => {
+      const { client, application } = setup();
+      const retired = "823456789012345678";
+      application.entitlements.fetch = async () =>
+        collection([entitlement({ skuId: retired })]);
+      fulfillmentRpc = async (name) =>
+        name === "monetization_get_sku" ? { application_id: "999", id: retired } : null;
+      await assert.rejects(syncMonetization(client), /could not be recovered/);
+      assert.equal(writes.length, 0);
+      fulfillmentRpc = async (name) =>
+        name === "monetization_get_sku" ? { application_id: app, id: retired } : null;
+      await syncMonetization(client);
+      assert.equal(writes.length, 1);
+      assert.equal(writes[0].value.skuId, retired);
+    },
+  );
+
+  await t.test(
     "poison records do not block later valid records but fail the scan",
     async () => {
       const { client, application } = setup();

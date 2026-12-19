@@ -18,140 +18,150 @@ import speak from "../../../bot/commands/t.ts";
 import privacy from "../../../bot/commands/privacy.ts";
 import ClientInstance from "../../../bot/modules/ClientInstance.ts";
 import { TTSInstance } from "../../../bot/modules/tts/TTSInstance.ts";
-import {
-  freeGuild,
-  liteGuild,
-  starterGuild,
-  basicGuild,
-  plusGuild,
-} from "../../../bot/iam/policies.ts";
-import { ensureVotingAccess } from "../../../bot/events/messageCreate/votingAccess.ts";
-import { getTopGgApi } from "../../../bot/modules/topGg.ts";
+import { freeGuild, plusGuild } from "../../../bot/iam/policies.ts";
+import voteCommand from "../../../bot/commands/vote.ts";
+import { Api as TopGgApi } from "@top-gg/sdk";
+import { betaBotId, getTopGgApi } from "../../../bot/modules/topGg.ts";
 import isValidTTS from "../../../bot/modules/tts/isValidTTS.ts";
 
-test("guild votes unlock all members for the policy interval and survive a reload", async (t) => {
+test("only a verified active vote can credit the requesting member’s server", async (t) => {
   const env = {
-    DEV_MODE: process.env.DEV_MODE,
+    CLIENT_ID: process.env.CLIENT_ID,
     TOPGG_TOKEN: process.env.TOPGG_TOKEN,
+    TOPGG_VOTE_TEST_TOKEN: process.env.TOPGG_VOTE_TEST_TOKEN,
     SUPABASE_URL: process.env.SUPABASE_URL,
     SUPABASE_SECRET_KEY: process.env.SUPABASE_SECRET_KEY,
   };
   Object.assign(process.env, {
+    CLIENT_ID: "100",
     TOPGG_TOKEN: "test-vote-token",
     SUPABASE_URL: "https://example.supabase.co",
     SUPABASE_SECRET_KEY: "test-secret",
   });
-  delete process.env.DEV_MODE;
   t.after(() => {
     for (const [key, value] of Object.entries(env)) {
       if (value === undefined) delete process.env[key];
       else process.env[key] = value;
     }
   });
-  const votes = new Map<string, string>();
-  let writes = 0;
-  t.mock.method(getSupabaseAdmin()!, "from", (table: string) => {
-    assert.equal(table, "guilds");
-    let id = "";
-    let update: { last_tts_vote_at: string } | undefined;
-    const query = {
-      select: () => query,
-      eq: (key: string, value: string) => {
-        assert.equal(key, "id");
-        id = value;
-        return query;
-      },
-      update: (value: { last_tts_vote_at: string }) => {
-        update = value;
-        return query;
-      },
-      or: (filter: string) => {
-        assert.match(filter, /last_tts_vote_at.lt/);
-        return query;
-      },
-      abortSignal: () => {
-        if (update) {
-          writes++;
-          votes.set(id, update.last_tts_vote_at);
-          return Promise.resolve({ error: null });
-        }
-        return {
-          single: async () => ({
-            data: { last_tts_vote_at: votes.get(id) ?? null },
-            error: null,
-          }),
-        };
-      },
-    };
-    return query;
-  });
-  let checks = 0;
-  let vote: { votedAt: Date } | null = null;
-  let fail = false;
-  t.mock.method(getTopGgApi()!, "getVote", async () => {
-    checks++;
-    if (fail) throw new Error("Top.gg unavailable");
-    return vote;
-  });
-  const replies: unknown[] = [];
-  const message = {
-    author: { id: "first" },
-    client: { user: { id: "100" } },
-    reply: async (reply: unknown) => {
-      replies.push(reply);
-    },
-  } as unknown as TTSInput;
   const guild = {
     id: "500",
-    policy: freeGuild,
-  } as ExtendedClient["installedGuilds"][number];
-  assert.equal(await ensureVotingAccess(message, guild), false);
-  assert.match(JSON.stringify(replies.at(-1)), /24 hours/);
-  vote = { votedAt: new Date() };
-  assert.equal(await ensureVotingAccess(message, guild), true);
-  assert.equal(writes, 1);
-  const before = checks;
-  message.author = { id: "second" } as TTSInput["author"];
-  vote = null;
-  assert.equal(await ensureVotingAccess(message, { ...guild }), true);
-  assert.equal(
-    checks,
-    before,
-    "another member reuses persisted server vote without API lookup",
+    settings: { logging: { token_balance: 0 } },
+  } as unknown as ExtendedClient["installedGuilds"][number];
+  const replies: string[] = [];
+  const interaction = {
+    id: "300",
+    guildId: guild.id,
+    applicationId: "100",
+    user: { id: "800" },
+    inCachedGuild: () => true,
+    reply: async ({ content }: { content: string }) => replies.push(content),
+    deferReply: async () => {},
+    editReply: async (reply: string | { content: string }) => {
+      replies.push(typeof reply === "string" ? reply : reply.content);
+      return {
+        awaitMessageComponent: async ({
+          filter,
+        }: {
+          filter: (button: unknown) => boolean;
+        }) => {
+          const button = {
+            customId: "claim-vote:300",
+            user: interaction.user,
+            guildId: guild.id,
+            update: async () => {},
+          };
+          assert.equal(filter({ ...button, user: { id: "900" } }), false);
+          assert.equal(filter({ ...button, guildId: "501" }), false);
+          assert.equal(filter(button), true);
+          return button;
+        },
+      };
+    },
+  };
+  const run = () =>
+    voteCommand.execute(
+      interaction as unknown as ChatInputCommandInteraction,
+      ClientInstance,
+      guild,
+    );
+  const votedAt = new Date(Date.now() - 5000);
+  let expiresAt = new Date(Date.now() - 1000);
+  const checks: string[] = [];
+  t.mock.method(getTopGgApi()!, "getVote", async (id: string) => {
+    checks.push(id);
+    return { votedAt, expiresAt, weight: 2 };
+  });
+  const claims: unknown[] = [];
+  let earned = 0;
+  t.mock.method(getSupabaseAdmin()!, "rpc", (name: string, args: unknown) => ({
+    abortSignal: async () => {
+      if (name === "monetization_vote_earnings")
+        return { data: earned, error: null };
+      claims.push([name, args]);
+      return {
+        data: {
+          status: "credited",
+          state: {
+            id: guild.id,
+            token_limit: 100,
+            token_total_usage: 0,
+            token_balance: 100,
+          },
+        },
+        error: null,
+      };
+    },
+  }));
+  await run();
+  assert.equal(claims.length, 0);
+  assert.match(replies.at(-1)!, /active vote/);
+  expiresAt = new Date(Date.now() + 60_000);
+  await run();
+  assert.deepEqual(checks, ["800", "800"]);
+  assert.deepEqual(claims, [
+    [
+      "monetization_claim_vote",
+      {
+        app: "100",
+        guild: "500",
+        voter: "800",
+        voted_at: votedAt.toISOString(),
+        expires_at: expiresAt.toISOString(),
+        monthly_cap: 3000,
+      },
+    ],
+  ]);
+  assert.equal(guild.settings.logging.token_balance, 100);
+  assert.match(replies.at(-1)!, /added.*100/);
+  earned = 3000;
+  await run();
+  assert.match(replies.at(-1)!, /limit resets/);
+  assert.equal(checks.length, 2);
+  assert.equal(claims.length, 1);
+
+  process.env.CLIENT_ID = interaction.applicationId = betaBotId;
+  process.env.TOPGG_VOTE_TEST_TOKEN = "test-only";
+  assert.equal(getTopGgApi(), undefined, "beta cannot send server counts");
+  earned = 0;
+  const betaCheck = t.mock.method(
+    TopGgApi.prototype,
+    "getVote",
+    async (id: string) => {
+      checks.push(id);
+      return { votedAt, expiresAt, weight: 1 };
+    },
   );
-  assert.equal(
-    await ensureVotingAccess(message, { ...guild, id: "501" }),
-    false,
-    "different server remains locked",
-  );
-  votes.set("500", new Date(Date.now() - 25 * 3600000).toISOString());
-  assert.equal(await ensureVotingAccess(message, guild), false);
-  for (const policy of [liteGuild, starterGuild]) {
-    guild.policy = policy;
-    assert.equal(await ensureVotingAccess(message, guild), true);
-  }
-  votes.set("500", new Date(Date.now() - 73 * 3600000).toISOString());
-  assert.equal(await ensureVotingAccess(message, guild), false);
-  assert.match(JSON.stringify(replies.at(-1)), /72 hours/);
-  for (const policy of [basicGuild, plusGuild]) {
-    guild.policy = policy;
-    assert.equal(await ensureVotingAccess(message, guild), true);
-  }
-  guild.policy = freeGuild;
-  const checksBeforeDevelopmentMode = checks;
-  for (const value of ["true", "TRUE", " True "]) {
-    process.env.DEV_MODE = value;
-    assert.equal(await ensureVotingAccess(message, guild), true);
-  }
-  assert.equal(checks, checksBeforeDevelopmentMode);
-  for (const value of ["false", "FALSE", "", "yes"]) {
-    process.env.DEV_MODE = value;
-    assert.equal(await ensureVotingAccess(message, guild), false);
-  }
-  process.env.DEV_MODE = "false";
-  fail = true;
-  assert.equal(await ensureVotingAccess(message, guild), false);
-  assert.match(JSON.stringify(replies.at(-1)), /couldn't verify/);
+  await run();
+  assert.match(replies.at(-1)!, /only available to Lerche’s owner/);
+  assert.equal(betaCheck.mock.callCount(), 0);
+  assert.equal(claims.length, 1);
+  interaction.user.id = ClientInstance.ownerId;
+  await run();
+  assert.equal(checks.at(-1), ClientInstance.ownerId);
+  assert.equal(betaCheck.mock.callCount(), 1);
+  assert.equal(claims.length, 2);
+  assert.match(replies.at(-1)!, /added.*100/);
 });
 
 test("listening channels and /t enforce guild isolation, roles and IAM length before speech", async (t) => {
@@ -160,13 +170,11 @@ test("listening channels and /t enforce guild isolation, roles and IAM length be
     CLIENT_ID: process.env.CLIENT_ID,
     SUPABASE_URL: process.env.SUPABASE_URL,
     SUPABASE_SECRET_KEY: process.env.SUPABASE_SECRET_KEY,
-    DEV_MODE: process.env.DEV_MODE,
   };
   Object.assign(process.env, {
     CLIENT_ID: "100",
     SUPABASE_URL: "https://example.supabase.co",
     SUPABASE_SECRET_KEY: "test-secret",
-    DEV_MODE: "true",
   });
   t.after(() => {
     ClientInstance.installedGuilds = previousGuilds;
@@ -224,12 +232,13 @@ test("listening channels and /t enforce guild isolation, roles and IAM length be
     member: {
       id: "800",
       roles: { cache: roles },
-      voice: { channel: { id: "650" } },
+      voice: { channelId: "650", channel: { id: "650" } },
     },
     inCachedGuild: () => true,
     deferReply: async () => {},
-    editReply: async (reply: string) => {
-      replies.push(reply);
+    editReply: async (reply: string | { content: string }) => {
+      replies.push(typeof reply === "string" ? reply : reply.content);
+      return { edit: async () => assert.fail("Use the interaction webhook") };
     },
     options: { getString: () => text },
   };
@@ -239,21 +248,25 @@ test("listening channels and /t enforce guild isolation, roles and IAM length be
     activeVoiceConnections: new Map(),
   } as unknown as ExtendedClient;
   let runs = 0;
-  t.mock.method(TTSInstance, "create", async (input: TTSInput) => {
-    assert.equal(
-      input.id,
-      interaction.id,
-      "token reservation uses the interaction's unique ID",
-    );
-    assert.equal(input.author.id, "800");
-    assert.equal(input.content, text);
-    assert.equal(input.commandInteraction, interaction);
-    return {
-      run: async () => {
-        runs++;
-      },
-    } as TTSInstance;
-  });
+  const create = t.mock.method(
+    TTSInstance,
+    "create",
+    async (input: TTSInput) => {
+      assert.equal(
+        input.id,
+        interaction.id,
+        "token reservation uses the interaction's unique ID",
+      );
+      assert.equal(input.author.id, "800");
+      assert.equal(input.content, text);
+      assert.equal(input.commandInteraction, interaction);
+      return {
+        run: async () => {
+          runs++;
+        },
+      } as TTSInstance;
+    },
+  );
   const execute = () =>
     speak.execute(
       interaction as unknown as ChatInputCommandInteraction,
@@ -320,44 +333,63 @@ test("listening channels and /t enforce guild isolation, roles and IAM length be
   text = "Hello everyone";
   await execute();
   assert.equal(runs, 1);
-});
 
-test("/t rechecks room isolation after awaiting permissions and edits its ephemeral response", async (t) => {
-  const replies: string[] = [];
-  const guild = {
-    id: "500",
-    settings: { tts: { replies_enabled: false } },
-  } as unknown as ExtendedClient["installedGuilds"][number];
-  const client = {
-    activeVoiceConnections: new Map(),
-  } as unknown as ExtendedClient;
-  const input = {
-    id: "900",
-    channel: { id: "600" },
-    member: { voice: { channelId: "650", channel: { id: "650" } } },
-    commandInteraction: {
-      editReply: async (text: string) => {
-        replies.push(text);
-        return {
-          edit: async () => {
-            throw new Error(
-              "Ephemeral replies must use the interaction webhook",
-            );
-          },
-        };
-      },
-    },
-  } as unknown as TTSInput;
-  const instance = await TTSInstance.create(input, guild, client);
-  t.mock.method(instance, "_canRunTTS", async () => {
+  // The command posts the text, then TTS must recheck room isolation.
+  create.mock.restore();
+  replies.length = 0;
+  guild.settings.tts.replies_enabled = false;
+  t.mock.method(TTSInstance.prototype, "_canRunTTS", async () => {
     client.activeVoiceConnections.set("500", {
       currentChannel: { id: "651" },
     } as never);
     return true;
   });
-  await instance.run();
+  await execute();
+  assert.match(replies[0], /Hello everyone/);
   assert.match(replies.at(-1)!, /another voice channel/);
   assert.equal(replies.length, 2);
+});
+
+test("a listener outside voice gets a join prompt unless confirmations are off", async () => {
+  const sent: string[] = [];
+  const edits: string[] = [];
+  const guild = {
+    settings: { tts: { replies_enabled: true } },
+  } as unknown as ExtendedClient["installedGuilds"][number];
+  const input = {
+    guild: {
+      members: {
+        me: {
+          permissions: { toArray: () => [] },
+          permissionsIn: () => ({
+            toArray: () => [
+              "ViewChannel",
+              "SendMessages",
+              "ReadMessageHistory",
+              "EmbedLinks",
+              "AttachFiles",
+            ],
+          }),
+        },
+      },
+    },
+    channel: {
+      send: async (text: string) => {
+        sent.push(text);
+        return { edit: async (update: string) => edits.push(update) };
+      },
+    },
+    member: { voice: { channel: null, channelId: null } },
+  } as unknown as TTSInput;
+  const run = async () =>
+    (await TTSInstance.create(input, guild, ClientInstance)).run();
+  await run();
+  assert.equal(sent.length, 1);
+  assert.match(edits[0], /join a voice channel/i);
+  guild.settings.tts.replies_enabled = false;
+  await run();
+  assert.equal(sent.length, 1);
+  assert.equal(edits.length, 1);
 });
 
 for (const lifetime of [false, true]) {

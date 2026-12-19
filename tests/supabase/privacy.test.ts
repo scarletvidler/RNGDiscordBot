@@ -3,8 +3,7 @@ import { test } from "node:test";
 import { readFile } from "node:fs/promises";
 import { PGlite } from "@electric-sql/pglite";
 
-// Prevent cross-guild disclosure/deletion and transcript reintroduction by an old bot.
-test("privacy migration retires transcripts and restricts scoped profile erasure to the service", async (t) => {
+test("chat logs retain counts, redact after 30 days and support scoped profile erasure", async (t) => {
   const db = new PGlite();
   t.after(() => db.close());
   await db.exec(`
@@ -20,7 +19,8 @@ test("privacy migration retires transcripts and restricts scoped profile erasure
     create table guild_command_settings(guild_id text references guilds);
     create table guild_voices(guild_id text references guilds, owner_id text, owner_type text);
     create table guild_chat_logs(user_id text references discord_users on delete set null,
-      raw_message text, spoken_message text);
+      raw_message text not null, spoken_message text, message_id text primary key,
+      created_at timestamptz not null default now());
     create schema monetization;
     create table monetization.discord_purchases(purchaser_discord_id text,
       discord_user_id text references discord_users on delete set null);
@@ -30,7 +30,10 @@ test("privacy migration retires transcripts and restricts scoped profile erasure
       ('400','200','other name','[]',now());
     insert into user_pokemon values ('300','100'),('400','200');
     insert into guild_voices values ('300','100','user'),('400','200','user'),('300','100','role');
-    insert into guild_chat_logs values ('100','private text','private speech');
+    insert into guild_chat_logs values
+      ('100','private text','private speech','a',now() - interval '719 hours'),
+      ('200','old','old speech','b',now() - interval '720 hours'),
+      (null,'orphan',null,'c',now() - interval '721 hours');
     insert into monetization.discord_purchases values ('100','100');
     grant select,insert,update,delete on all tables in schema public to anon,authenticated,service_role;
     alter table guild_tts_settings enable row level security;
@@ -39,13 +42,31 @@ test("privacy migration retires transcripts and restricts scoped profile erasure
   await db.exec(
     await readFile(
       new URL(
-        "../../supabase/migrations/20261210000000_message_content_privacy.sql",
+        "../../supabase/migrations/20261219010000_message_content_privacy.sql",
         import.meta.url,
       ),
       "utf8",
     ),
   );
-  assert.deepEqual((await db.query("select * from guild_chat_logs")).rows, []);
+  const logs = async () =>
+    (
+      await db.query(
+        "select message_id, user_id, raw_message, spoken_message from guild_chat_logs order by message_id",
+      )
+    ).rows;
+  const cleared = (message_id: string) => ({
+    message_id,
+    user_id: null,
+    raw_message: null,
+    spoken_message: null,
+  });
+  const recent = {
+    message_id: "a",
+    user_id: "100",
+    raw_message: "private text",
+    spoken_message: "private speech",
+  };
+  assert.deepEqual(await logs(), [recent, cleared("b"), cleared("c")]);
   assert.deepEqual(
     (
       await db.query(
@@ -78,15 +99,33 @@ test("privacy migration retires transcripts and restricts scoped profile erasure
   }
   await db.exec("set role service_role");
   await db.query(
-    "insert into guild_chat_logs values ('100','old bot private text','old speech')",
+    "insert into guild_chat_logs values ('200','new','speech','d',default)",
   );
-  assert.deepEqual((await db.query("select * from guild_chat_logs")).rows, []);
+  const fresh = {
+    message_id: "d",
+    user_id: "200",
+    raw_message: "new",
+    spoken_message: "speech",
+  };
+  assert.deepEqual(await logs(), [recent, cleared("b"), cleared("c"), fresh]);
   await assert.rejects(
     db.query("select privacy_delete_user_profile(null)"),
     /Discord user ID/,
   );
   await db.query("select privacy_delete_user_profile('100')");
   await db.exec("reset role");
+  assert.deepEqual(await logs(), [
+    cleared("a"),
+    cleared("b"),
+    cleared("c"),
+    fresh,
+  ]);
+  await db.exec(`
+    update guild_chat_logs set created_at = now() - interval '720 hours' where message_id = 'd';
+    select private.redact_expired_chat_logs();
+    select private.redact_expired_chat_logs();
+  `);
+  assert.deepEqual(await logs(), ["a", "b", "c", "d"].map(cleared));
   assert.deepEqual((await db.query("select * from discord_users")).rows, [
     { id: "200" },
   ]);

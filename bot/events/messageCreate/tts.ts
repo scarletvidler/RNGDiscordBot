@@ -1,6 +1,5 @@
-import type { TTSInput } from "../../types.ts";
+import type { ExtendedClient, TTSInput } from "../../types.ts";
 import invariant from "tiny-invariant";
-import type { ExtendedClient } from "../../types.ts";
 import isValidTTS from "../../modules/tts/isValidTTS.ts";
 import { TTSInstance } from "../../modules/tts/TTSInstance.ts";
 import { setUpExtendedGuild } from "../../modules/startGuilds.ts";
@@ -11,7 +10,6 @@ import {
 import { getErrorMessage } from "../../helpers/errors.ts";
 import { refreshGuildState } from "../../modules/refreshGuildState.ts";
 import { replyToTtsMessage } from "./replyToTtsMessage.ts";
-import { ensureVotingAccess } from "./votingAccess.ts";
 
 export async function handleTtsMessage(
   message: TTSInput,
@@ -37,8 +35,6 @@ export async function handleTtsMessage(
         await replyToTtsMessage(message, usageLimitReachedMessage(guild));
         return;
       }
-
-      if (!(await ensureVotingAccess(message, guild))) return;
 
       const tts = await TTSInstance.create(message, guild, client);
       await tts.run();

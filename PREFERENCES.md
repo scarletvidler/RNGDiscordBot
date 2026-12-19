@@ -10,7 +10,11 @@ Entry format:
 
 ## Communication
 
+- [confirmed] Offer Lerche’s usual voice on Free during setup. Ask “Use default voice?” with Yes and No buttons, then show described alternatives only if the admin chooses No. Scope: server voice setup. Source: user requested an explicit default choice and descriptions for the other voices. Updated: 2026-12-15.
+
 - [confirmed] Explain the top-level idea first, then talk through concepts clearly with complete wording, connected reasoning, and concrete examples. Do not sacrifice understanding for brevity. Follow the top-level introduction with a visualization for any long explanation. Scope: Lerche discussions and technical explanations; see the communication guidance in AGENTS.md. Source: user found the ABAC explanation unclear and explicitly requested clearer conceptual explanations and visuals for long explanations. Updated: 2026-11-28.
+
+- [confirmed] Keep Lerche’s server welcome and private welcome message warm, conversational and focused on getting started. Leave token limits and warnings to the existing usage notices. Scope: Discord server join messages. Source: the user found the welcome robotic and asked to leave limit warnings until tokens run low. Updated: 2026-12-14.
 
 ## Testing
 
@@ -36,7 +40,7 @@ Entry format:
 
 - [confirmed] Model monthly allowances using ElevenLabs flat API top-up rates, targeting roughly 70% of the customer price in generation value with the remainder for running costs/conversion, price customer plans in USD and display rounded, easy-to-read Lerche Token allowances. The current three-tier prices and allowances in product memory supersede earlier five-tier drafts and fixed per-feature increments. Scope: Lerche product pricing design, not authorization to launch; do not base these estimates on an assumed ElevenLabs subscription discount. Source: user requested flat top-up costs, switched to USD and requested five tiers, then raised the allowance target to roughly 70%, approved rounded allowances, and simplified to three tiers because Pro/Premium were too expensive for a Discord bot. Updated: 2026-11-12.
 
-- [confirmed] Package allowances are Free 6,000 once, Lite 4,000 monthly ($1), Starter 20,000, Basic 50,000, and Plus 100,000 Lerche Tokens. Starter and Basic include Fish S2.1 Pro and ElevenLabs v3. Every subscription tier can choose from six curated preset voices per provider (three male and three female for Fish and ElevenLabs); custom voice IDs remain gated by package access. Basic also includes emotion tags and custom voice selection (server defaults and personal voices). Basic and Plus include one month of rollover; Starter has no rollover. Plus retains voice selection, all integrated models, and emotions. Starter, Basic, and Plus have no Lerche per-message character cap; Free and Lite retain 300 characters. Lite includes Flash and Fish S2.1 Pro with default voices, no emotion tags, and no rollover. Scope: Lerche subscription packaging; supersedes the earlier equal Starter/Basic feature sets and allowances. Source: user explicitly revised allowances and model/emotion access, then removed per-message caps for Starter and above and approved Lite as a $1 entry plan, explicitly added custom voices to Basic through the website chat, requested one month of rollover for Basic, and confirmed preset voice choices for all tiers. Updated: 2026-12-08.
+- [confirmed] Package allowances are Free 6,000 once, Lite 8,000 monthly ($2), Starter 20,000, Basic 50,000 and Plus 100,000 Lerche Tokens. ElevenLabs v3 is the default on every tier. All tiers also include Flash v2.5, Lite and above include Fish S2.1 Pro, and Basic and Plus include all available models, including v4 and Drama 3. Every tier can use six server presets per available provider. Basic and Plus include emotion tags, custom server and personal voices, and one month of rollover. Lite and Starter have no rollover. Free and Lite have a 300-character cap. Starter and above have no Lerche per-message cap. Scope: Lerche subscription packaging. Source: user revised plan allowances and feature access, then requested v3 as the default with Free and Lite access and all models on Basic. Updated: 2026-12-14.
 
 - [confirmed] Keep hard usage limits that protect running costs while exploring monthly charges for features such as emotion tags, reducing reliance on token resale markup. Scope: Lerche product and pricing design; current tier decisions are in product memory. Source: user requested a more stable monetization model that also earns revenue from users of cheaper or free voices. Updated: 2026-11-12.
 
@@ -54,7 +58,7 @@ Entry format:
 
 - [confirmed] Attach the resolved policy directly to DBGuildWithSettings on loading and changes. Commands and playback should read can(guild, check) directly; use the existing shared guild refresh for expiry, without a separate IAM guild cache, PlanAccess wrapper, or derived permission flags. Scope: guild feature access; supersedes the earlier featureCheck and separate policy-cache designs. Source: user rejected guildPolicy/planAccess indirection and approved attaching the policy to the loaded guild object. Updated: 2026-11-29.
 
-- [confirmed] One member’s verified vote unlocks the whole guild for 24 hours on Free and 72 hours on Lite/Starter. Basic and Plus require no voting. Scope: TTS access; supersedes weekly per-user voting and blanket paid-plan exemption. Source: user explicitly selected server-wide voting intervals. Updated: 2026-12-02.
+- [confirmed] Voting is optional on every plan. Each verified Top.gg vote can give one server 100 shared Lerche Tokens, up to 3,000 bonus tokens per server per calendar month. Scope: TTS access and vote rewards. Source: user approved replacing mandatory voting with bonus tokens and chose a 30-vote monthly cap. Updated: 2026-12-15.
 
 ## Marketing
 
@@ -87,5 +91,7 @@ Entry format:
 ## Guild data lifecycle
 
 - [confirmed] Delete chat logs and TTS settings when their parent guild is explicitly deleted, using cascading foreign keys to match the uninstall command. Scope: guild database deletion; ordinary guild leave events retain records. Source: user selected cascading deletion when restoring guild relationships. Updated: 2026-11-07.
+
+- [confirmed] Keep TTS chat-log rows for usage counts. Run cleanup once daily to clear the user ID and both original and spoken text on rows aged 30 days or more while retaining the other fields. Scope: guild_chat_logs. Source: user revised PR #3 retention requirements. Updated: 2026-12-19.
 
 Add further preferences under concise topic headings as they are learned. Do not populate this file with assumptions just to fill sections.

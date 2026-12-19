@@ -1,28 +1,34 @@
 # Plans and tokens
 
-New servers receive **6,000 Lerche Tokens** as a small starter allowance to try Lerche, using **ElevenLabs Flash v2.5** by default. Voice generation costs money, so the free allowance is limited. Lerche warns you when your balance reaches 100 tokens or fewer, then pauses TTS when your tokens run out.
+New servers start with **6,000 Lerche Tokens** and **ElevenLabs v3** as the default model. Lerche warns you when you have 100 tokens or fewer left and pauses TTS when you run out.
 
 Plans share benefits with everyone in the server. Check Lerche's Discord store for available products.
 
-| Plan    | Monthly price | Tokens                      | Characters per message | One member’s vote unlocks the server for |
-| ------- | ------------: | --------------------------- | ---------------------- | ---------------------------------------- |
-| Free    |          Free | 6,000 once for a new server | 300                    | 24 hours                                 |
-| Lite    |            $1 | 4,000 per billing month     | 300                    | 72 hours                                 |
-| Starter |            $5 | 20,000 per billing month    | No Lerche cap          | 72 hours                                 |
-| Basic   |           $10 | 50,000 per billing month    | No Lerche cap          | No vote required                         |
-| Plus    |           $20 | 100,000 per billing month   | No Lerche cap          | No vote required                         |
+| Plan    | Monthly price | Tokens                      | Characters per message |
+| ------- | ------------: | --------------------------- | ---------------------- |
+| Free    |          Free | 6,000 once for a new server | 300                    |
+| Lite    |            $2 | 8,000 per billing month     | 300                    |
+| Starter |            $5 | 20,000 per billing month    | No Lerche cap          |
+| Basic   |           $10 | 50,000 per billing month    | No Lerche cap          |
+| Plus    |           $20 | 100,000 per billing month   | No Lerche cap          |
 
 Prices are in USD. Discord and speech-provider limits still apply, and every plan uses tokens for speech.
 
-Free uses ElevenLabs Flash v2.5. Lite adds Fish Audio S2.1 Pro. Starter adds ElevenLabs v3. Basic adds emotion tags and custom voice selection. Plus adds ElevenLabs v4 and Fish Audio Drama 3.
+Every plan includes ElevenLabs v3 and Flash v2.5. Lite and above also include Fish Audio S2.1 Pro. Basic and Plus include all five models, adding ElevenLabs v4 and Fish Audio Drama 3.
 
-Lite and Starter have no emotion tags. Free, Lite, and Starter use Lerche’s default voice for the selected model. Basic and Plus can choose custom server-default and personal voices. Basic and Plus roll unused monthly tokens into one more month; Lite and Starter tokens expire at the end of the billing period.
+Admins on every plan can choose a preset voice. Basic and Plus also include emotion tags, custom server voices and personal voices. Their unused monthly tokens roll over for one more month. Lite and Starter tokens expire at the end of the billing period.
 
-## Voting
+## Earn extra tokens with an optional vote
 
-On Free, Lite, and Starter, just one member needs to vote for the whole server. After voting, that member should send a TTS message or run `/t` in the server so Lerche can verify it. Everyone then has access until 24 hours (Free) or 72 hours (Lite/Starter) after that vote. The unlock survives a bot restart. Voting does not add tokens.
+You can use TTS on any plan without voting as long as your server has enough tokens. Any member can earn extra tokens for the server, even when its balance is zero.
 
-Billing months follow your subscription date. Administrators can check tokens with `/info-token-count`.
+1. Run `/vote` in the server you want to help.
+2. Select **Vote on Top.gg** and vote for Lerche. If you already have an active vote, skip this step.
+3. Return to Discord and press **Claim 100 tokens** while your vote is active. If the buttons have expired, run `/vote` again.
+
+Each vote gives **100 Lerche Tokens** to one server. Everyone shares the tokens, and several members can contribute. Each server can earn **3,000 bonus tokens** (30 votes) per calendar month. The limit resets at midnight UTC on the first of the month. Tokens you already earned do not expire.
+
+Billing months follow your subscription date. Administrators can check the server’s current plan and remaining tokens with `/info-token-count`.
 
 ## How Basic and Plus rollover works
 
@@ -44,8 +50,7 @@ A plan refund reverses the current billing month's tokens, including spent token
 
 If Lerche's owner gives your server Legacy Supporter access, it permanently
 unlocks the same features as Plus, including future Plus feature changes. This
-includes custom voices, emotion tags, all Plus models, no Lerche character cap,
-and no voting requirement.
+includes custom voices, emotion tags, all Plus models and no Lerche character cap.
 
 It does not include monthly tokens or a token subscription. Speech still uses
 your server's available tokens. Any separate token subscription follows its own

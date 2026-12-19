@@ -46,6 +46,31 @@ export interface RecordFilter {
   limit?: number;
 }
 
+interface CatalogSku {
+  application_id: string;
+  id: string;
+  name: string;
+  type: number;
+  flags: number;
+}
+
+export async function getCatalogSku(skuId: string): Promise<CatalogSku | null> {
+  const supabase = getSupabaseAdmin();
+  if (!supabase) throw new Error("Supabase client not initialized");
+  const { data, error } = await supabase
+    .rpc("monetization_get_sku", { app: process.env.CLIENT_ID!, sku: skuId })
+    .abortSignal(AbortSignal.timeout(12_000));
+  if (error) {
+    throw new Error(
+      "Could not read the SKU catalog. Check the database and applied migrations.",
+    );
+  }
+  const sku = data as unknown as CatalogSku | null;
+  if (!sku || sku.application_id !== process.env.CLIENT_ID || sku.id !== skuId)
+    return null;
+  return sku;
+}
+
 function createdAt(id: string): string {
   return new Date(Number((BigInt(id) >> 22n) + 1420070400000n)).toISOString();
 }

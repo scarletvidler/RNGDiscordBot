@@ -1,3 +1,5 @@
+import { insertGuildChatLog } from "../../../supabase/models/chatLogs.ts";
+import { upsertDiscordUser } from "../../../supabase/models/users.ts";
 import type { Message, GuildTextBasedChannel } from "discord.js";
 import type { ExtendedClient, TTSInput } from "../../types.ts";
 import {
@@ -32,6 +34,7 @@ export class TTSInstance {
   private guild: DBGuildWithSettings;
   private client: ExtendedClient;
   private voice: DBVoiceUser | DBVoiceRole | null = null;
+  private isCommand: boolean = false;
 
   constructor(
     message: TTSInput,
@@ -42,6 +45,7 @@ export class TTSInstance {
     this.guild = guild;
     this.channel = message.channel;
     this.client = client;
+    this.isCommand = message.commandInteraction !== undefined; // if /t is used, this will be true
   }
 
   checkIfRepliesAreEnabled(): boolean {
@@ -54,22 +58,20 @@ export class TTSInstance {
     client: ExtendedClient,
   ): Promise<TTSInstance> {
     const instance = new TTSInstance(message, guild, client);
-    instance.reply = await instance.sendMessage(
-      "Listening for TTS messages...",
-    );
+    if (!instance.isCommand) {
+      instance.reply = await instance.sendMessage(
+        "Listening for TTS messages...",
+      );
+    }
     return instance;
   }
 
   async sendMessage(messageToSend: string) {
     try {
-      if (this.message.commandInteraction) {
-        return await this.message.commandInteraction.editReply(messageToSend);
-      }
       if (!this.checkIfRepliesAreEnabled()) {
         console.log("Replies are disabled for this guild. Skipping reply.");
         return;
       }
-      // Create an ephemeral reply to the user to confirm that their TTS message is being processed
       const results = await canSendMessage(this.message);
       if (!results.allowed) {
         console.warn(
@@ -90,12 +92,11 @@ export class TTSInstance {
   async run() {
     try {
       const requestedChannelId = this.message.member?.voice.channelId;
-      // Get or create a VoiceInstance for the guild and join the user's voice channel to play the TTS message
-      if (!(await this._canRunTTS())) {
+      if (this.message.member?.voice.channel && !(await this._canRunTTS())) {
         return;
       }
       if (
-        this.message.commandInteraction &&
+        this.isCommand &&
         requestedChannelId !== this.message.member?.voice.channelId
       ) {
         await this.updateReply(
@@ -109,7 +110,7 @@ export class TTSInstance {
           this.guild.id,
         );
         if (
-          this.message.commandInteraction &&
+          this.isCommand &&
           voiceInstance &&
           voiceInstance.currentChannel.id !==
             this.message.member.voice.channel.id
@@ -150,7 +151,7 @@ export class TTSInstance {
           this.guild.settings.tts,
           this.guild,
         );
-        if (!prepared.text) {
+        if (!prepared.text && !this.isCommand) {
           await this.updateReply(
             "There is no text to read after removing voice tags.",
           );
@@ -162,19 +163,21 @@ export class TTSInstance {
           prepared,
         );
         if (!generated) return;
-        const { audio } = generated.speech;
+        const { audio, playedMessage } = generated.speech;
         const previousTotalUsage =
           this.guild.settings.logging.token_total_usage;
         applyGuildTokenState(this.guild, generated.state);
         voiceInstance.player.playSoundFile(audio);
         voiceInstance.resetIdleCountdown();
+        await this.logMessageToSupabase(playedMessage);
+        const messageCount = await this.updateMessageCount();
 
-        if (this.reply) {
+        if (this.reply && !this.isCommand) {
           await this.updateReply("Message played in voice channel.");
         }
 
         if (
-          (await this.updateMessageCount()) % 100 === 0 &&
+          messageCount % 100 === 0 &&
           this.guild.has_active_subscription !== true
         ) {
           await this.channel.send(
@@ -196,10 +199,14 @@ https://top.gg/bot/1511773768438251660#reviews`,
   }
 
   async updateReply(content: string): Promise<void> {
-    if (this.message.commandInteraction) {
-      await this.message.commandInteraction.editReply(content);
+    if (this.isCommand) {
+      await this.message.commandInteraction?.editReply(content);
     } else {
-      await this.reply?.edit(content);
+      await this.reply?.edit(content).catch(() => {
+        console.warn(
+          `Could not update TTS reply for message ${this.message.id}`,
+        );
+      });
     }
   }
 
@@ -329,6 +336,21 @@ https://top.gg/bot/1511773768438251660#reviews`,
       throw new Error("Failed to check usage limits.");
     }
     return { operationAllowed, reason };
+  }
+
+  private async logMessageToSupabase(spokenMessage: string) {
+    try {
+      await upsertDiscordUser(this.message.author);
+      await insertGuildChatLog({
+        message: this.message,
+        spokenMessage,
+        ttsMode: this.guild.settings.tts.room_prefix_enabled
+          ? "room_prefix"
+          : "channel",
+      });
+    } catch {
+      console.error("Could not save the TTS chat log.");
+    }
   }
 
   async sendUsageUpdate(

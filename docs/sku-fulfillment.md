@@ -62,7 +62,7 @@ and previews disabled rules by default. `--apply` saves them, `--enable` enables
 delivery, and `--replace` is required to change an existing rule. Select the
 environment file explicitly; see the [setup examples](../supabase/README.md#configure-plan-skus).
 
-The templates configure monthly quantities of 4,000 (Lite), 20,000 (Starter), 50,000 (Basic), and 100,000 (Plus). Plus
+The templates configure monthly quantities of 8,000 (Lite, USD 2/month), 20,000 (Starter), 50,000 (Basic), and 100,000 (Plus). Plus
 includes `emotion_tags`, `voice_selection`, and `higher_voice_modules`, with
 `rollover_months: 1`. Basic also uses `rollover_months: 1`; Lite and Starter use `rollover_months: 0`.
 Lite and Starter include `higher_voice_modules`; Basic includes `higher_voice_modules`, `emotion_tags`, and `voice_selection`.

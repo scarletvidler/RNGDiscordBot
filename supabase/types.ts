@@ -74,7 +74,7 @@ export type Database = {
           guild_id: string
           id: string
           message_id: string | null
-          raw_message: string
+          raw_message: string | null
           spoken_message: string | null
           tts_mode: string
           user_id: string | null
@@ -86,7 +86,7 @@ export type Database = {
           guild_id: string
           id?: string
           message_id?: string | null
-          raw_message: string
+          raw_message?: string | null
           spoken_message?: string | null
           tts_mode?: string
           user_id?: string | null
@@ -98,7 +98,7 @@ export type Database = {
           guild_id?: string
           id?: string
           message_id?: string | null
-          raw_message?: string
+          raw_message?: string | null
           spoken_message?: string | null
           tts_mode?: string
           user_id?: string | null
@@ -512,6 +512,21 @@ export type Database = {
       }
       monetization_remove_plan: {
         Args: { app: string; entitlement: string }
+        Returns: Json
+      }
+      monetization_vote_earnings: {
+        Args: { guild: string }
+        Returns: number
+      }
+      monetization_claim_vote: {
+        Args: {
+          app: string
+          guild: string
+          voter: string
+          voted_at: string
+          expires_at: string
+          monthly_cap: number
+        }
         Returns: Json
       }
       monetization_get_guild_token_state: {

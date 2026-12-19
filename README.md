@@ -140,12 +140,22 @@ current Top.gg API token for Lerche so the bot can report its live server and
 shard counts when it starts, when it joins or leaves a server, and once per
 hour as a reconciliation update.
 
-One member’s verified vote unlocks the whole server for 24 hours on Free, or
-72 hours on Lite and Starter. Basic and Plus do not require voting. The voter
-should send a TTS message after voting so Lerche can verify and save it. Only `DEV_MODE=true`
-skips voting for development, including beta. Capitalisation and surrounding spaces
-are ignored; an unset or false value does not disable the check.
-Production also needs `TOPGG_TOKEN` to verify votes.
+Voting is optional on every plan. The `/vote` command uses `TOPGG_TOKEN` for
+the configured Lerche project to verify the member's active vote. A missing
+token or a Top.gg outage only affects rewards and server reporting. TTS works
+independently of Top.gg.
+
+On Lerche TTS (Beta), only the bot owner can test an existing Lerche vote.
+Set `TOPGG_VOTE_TEST_TOKEN` on the beta service as a Railway reference to
+Lerche's project token. Keep `TOPGG_TOKEN` unset there. The beta command
+checks the owner's active vote and credits the beta database. It offers
+no voting link and never reports beta server counts to the live listing.
+
+Apply the optional vote rewards migration before deploying the command.
+One vote earns 100 shared tokens in one server. The bot sets the monthly
+cap in `MONTHLY_VOTE_CAP` in [guildTokens.ts](supabase/models/guildTokens.ts)
+(default 3,000). The database counts claimed tokens by UTC calendar month,
+including tokens already spent. See [plans and tokens](docs/how-to/10-plans-and-tokens.md).
 
 ## Project Shape
 

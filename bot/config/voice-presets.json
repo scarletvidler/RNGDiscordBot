@@ -1,27 +1,75 @@
 {
   "fish": {
     "female": [
-      { "name": "Hannah", "id": "9a9cf47702da476aa4629e2506d4a857" },
-      { "name": "Sarah", "id": "933563129e564b19a115bedd57b7406a" },
-      { "name": "Laura", "id": "e3cd384158934cc9a01029cd7d278634" }
+      {
+        "name": "Hannah",
+        "id": "9a9cf47702da476aa4629e2506d4a857",
+        "description": "Friendly, clear female voice with a confident tone"
+      },
+      {
+        "name": "Sarah",
+        "id": "933563129e564b19a115bedd57b7406a",
+        "description": "Soft, breathy female voice for a quiet conversation"
+      },
+      {
+        "name": "Laura",
+        "id": "e3cd384158934cc9a01029cd7d278634",
+        "description": "Lower female voice with a warm, relaxed tone"
+      }
     ],
     "male": [
-      { "name": "Adrian", "id": "bf322df2096a46f18c579d0baa36f41d" },
-      { "name": "Ethan", "id": "536d3a5e000945adb7038665781a4aca" },
-      { "name": "Jordan", "id": "79d0bd3e4e5444b18f7b6d89b5927bf1" }
+      {
+        "name": "Adrian",
+        "id": "bf322df2096a46f18c579d0baa36f41d",
+        "description": "Deep male voice with a slow, dramatic delivery"
+      },
+      {
+        "name": "Ethan",
+        "id": "536d3a5e000945adb7038665781a4aca",
+        "description": "Clear, steady male voice like a documentary narrator"
+      },
+      {
+        "name": "Jordan",
+        "id": "79d0bd3e4e5444b18f7b6d89b5927bf1",
+        "description": "Mature male voice with a calm, encouraging tone"
+      }
     ],
     "source": "https://fish.audio/discovery/"
   },
   "elevenlabs": {
     "female": [
-      { "name": "Talia", "id": "OZ0L6eISlOejga3XjDFt" },
-      { "name": "Elara", "id": "WQP7cQUF5aAS6Axh5yaa" },
-      { "name": "Elowen", "id": "dvbL7qkNGZY1IqPGZAjM" }
+      {
+        "name": "Talia",
+        "id": "OZ0L6eISlOejga3XjDFt",
+        "description": "Gentle female voice with a warm, reassuring tone"
+      },
+      {
+        "name": "Elara",
+        "id": "WQP7cQUF5aAS6Axh5yaa",
+        "description": "Polished female narrator with precise pronunciation"
+      },
+      {
+        "name": "Elowen",
+        "id": "dvbL7qkNGZY1IqPGZAjM",
+        "description": "Lively female voice with an upbeat storytelling style"
+      }
     ],
     "male": [
-      { "name": "Eldrin", "id": "6WwXjDDEMyNmFG95zycZ" },
-      { "name": "Lawrence", "id": "ktkP7Nsj67dw2zcplQYt" },
-      { "name": "Callum", "id": "fs2OqxduwXgp9foh2xjK" }
+      {
+        "name": "Eldrin",
+        "id": "6WwXjDDEMyNmFG95zycZ",
+        "description": "Deep British male voice with crisp diction"
+      },
+      {
+        "name": "Lawrence",
+        "id": "ktkP7Nsj67dw2zcplQYt",
+        "description": "Bright male voice with a clear, explanatory style"
+      },
+      {
+        "name": "Callum",
+        "id": "fs2OqxduwXgp9foh2xjK",
+        "description": "Husky male voice with a playful edge"
+      }
     ],
     "source": "https://elevenlabs.io/docs/help-center/product/voices/my-voices/what-are-default-voices"
   }

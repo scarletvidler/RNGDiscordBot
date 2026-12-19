@@ -77,7 +77,7 @@ owner and support-server check in the command.
 The bot owner can run `/grant-lifetime-features guild_id:<server>` in the support
 server to give an installed guild **Legacy Supporter** access. It uses the current
 Plus IAM feature policy, including future changes: all integrated Plus models,
-custom voices, emotion tags, no Lerche character cap, and no voting requirement.
+custom voices, emotion tags and no Lerche character cap.
 
 This is a permanent feature grant, not a subscription. It creates no tokens,
 monthly refills, or rollover entitlement, and does not set the active-subscription
@@ -111,7 +111,7 @@ Configure a monthly guild subscription with `mode: "while_active"`,
 }
 ```
 
-Lite uses `policy_name: "liteGuild"`, quantity 4,000, `features: ["higher_voice_modules"]`, and `rollover_months: 0`. Its IAM policy permits Flash and Fish S2.1 Pro with default voices, no emotions, and a 300-character limit.
+Lite costs USD 2 per month and uses `policy_name: "liteGuild"`, quantity 8,000, `features: ["higher_voice_modules"]`, and `rollover_months: 0`. Its IAM policy permits Flash and Fish S2.1 Pro with default voices, no emotions, and a 300-character limit.
 
 Use that object as `grant_settings` and `{}` as `remove_settings`. Starter and
 Basic use `policy_name: "starterGuild"` and `"basicGuild"` respectively,
