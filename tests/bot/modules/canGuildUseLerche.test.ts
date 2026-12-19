@@ -675,6 +675,8 @@ test("fresh guild bans block commands/messages, disconnect voice, and allow unba
     client,
   );
   assert.equal(replies.length, 2);
-  assert.match((replies[1] as { content: string }).content, /deletion/);
+  const { content } = replies[1] as { content: string };
+  assert.match(content, /delete your data/);
+  assert.match(content, /https:\/\/discord\.gg\//);
   assert.equal(executed, 1);
 });

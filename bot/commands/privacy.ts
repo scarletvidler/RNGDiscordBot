@@ -5,15 +5,17 @@ import { PRIVACY_POLICY_URL, PRIVACY_SUPPORT_URL } from "../modules/privacy.ts";
 const command: BotCommand = {
   data: new SlashCommandBuilder()
     .setName("privacy")
-    .setDescription("Read Lerche's privacy policy and request data deletion."),
+    .setDescription("Find out what I save and how to get it deleted."),
   async execute(interaction) {
     await interaction.reply({
       content: [
-        "**Lerche and your data**",
-        "In listening-channel mode, eligible messages are read aloud. In room mode, only text submitted with `/t` is read. Selected text goes to ElevenLabs or Fish Audio for speech generation, and audio is played to people in the voice channel.",
-        "Lerche logs your user ID, original text and spoken text. After 30 days, she clears those fields and keeps the time, server, channel and message IDs and speech mode for usage counts. She keeps server settings, voice assignments, usage and purchase records needed to operate the service. Older profile/game records may also remain until deletion is requested.",
-        `Full policy: ${PRIVACY_POLICY_URL}`,
-        `To request access, correction or deletion, contact the maintainers privately through the support server: ${PRIVACY_SUPPORT_URL}. Ask for a private conversation; do not post message text or personal information publicly. We will verify you control the account or server concerned. This command does not delete data itself.`,
+        "**What happens when I read your messages?**",
+        "When you’re in voice, I can read aloud what you type in your server’s TTS channels. In room mode, I only read what you send with `/t`.",
+        "I send the text to ElevenLabs or Fish Audio to turn it into speech. Everyone in your voice channel can hear it. I don’t record your mic.",
+        "**What do I save?**",
+        "I save your Discord user ID, what you typed and what I said out loud. After 30 days, I clear all three. I keep details like the time, server, channel and message ID so I can count how often I’m used.",
+        `Want to see, change or delete your data? [Contact our support team](${PRIVACY_SUPPORT_URL}) and ask to chat privately. Please keep personal details out of public channels.`,
+        `[Read the full privacy policy](${PRIVACY_POLICY_URL})`,
       ].join("\n\n"),
       flags: MessageFlags.Ephemeral,
       allowedMentions: { parse: [] },
