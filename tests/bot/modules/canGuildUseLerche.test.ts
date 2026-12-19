@@ -13,8 +13,9 @@ import type {
   TTSInput,
 } from "../../../bot/types.ts";
 import type { ChatInputCommandInteraction, Message } from "discord.js";
-import { Collection } from "discord.js";
+import { Collection, MessageFlags } from "discord.js";
 import speak from "../../../bot/commands/t.ts";
+import privacy from "../../../bot/commands/privacy.ts";
 import ClientInstance from "../../../bot/modules/ClientInstance.ts";
 import { TTSInstance } from "../../../bot/modules/tts/TTSInstance.ts";
 import {
@@ -671,4 +672,22 @@ test("fresh guild bans block commands/messages, disconnect voice, and allow unba
   await executeCommandSafely(interaction, command, client);
   assert.equal(executed, 1);
   assert.equal(replies.length, 1);
+  // Privacy requests remain reachable without service access or a working DB.
+  failure = new Error("Database unavailable");
+  await executeCommandSafely(
+    { ...interaction, commandName: "privacy" } as ChatInputCommandInteraction,
+    privacy,
+    client,
+  );
+  assert.equal(replies.length, 2);
+  const reply = replies[1] as { content: string; flags: number };
+  assert.equal(
+    reply.content,
+    "[Read the privacy policy](https://www.lerche.app/privacy)",
+  );
+  assert.equal(
+    reply.flags,
+    MessageFlags.Ephemeral | MessageFlags.SuppressEmbeds,
+  );
+  assert.equal(executed, 1);
 });
