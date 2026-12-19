@@ -10,6 +10,8 @@ Entry format:
 
 ## Communication
 
+- [confirmed] Never link users to Lerche’s repository. Use https://www.lerche.app/privacy for the privacy policy. Scope: all public Lerche messages and links. Source: user corrected the policy link in PR #3. Updated: 2026-12-19.
+
 - [confirmed] Keep Discord replies conversational and easy to read. Say “contact our support team” when someone needs help. Scope: Lerche’s Discord commands. Source: user asked for plain language in /privacy and corrected “contact the maintainers”. Updated: 2026-12-19.
 
 - [confirmed] Offer Lerche’s usual voice on Free during setup. Ask “Use default voice?” with Yes and No buttons, then show described alternatives only if the admin chooses No. Scope: server voice setup. Source: user requested an explicit default choice and descriptions for the other voices. Updated: 2026-12-15.
