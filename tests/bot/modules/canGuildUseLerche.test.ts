@@ -21,6 +21,7 @@ import privacy from "../../../bot/commands/privacy.ts";
 import ClientInstance from "../../../bot/modules/ClientInstance.ts";
 import { TTSInstance } from "../../../bot/modules/tts/TTSInstance.ts";
 import { freeGuild, plusGuild } from "../../../bot/iam/policies.ts";
+import { voteReminder } from "../../../bot/modules/supportMessages.ts";
 import voteCommand from "../../../bot/commands/vote.ts";
 import { getTopGgApi } from "../../../bot/modules/topGg.ts";
 import isValidTTS from "../../../bot/modules/tts/isValidTTS.ts";
@@ -136,6 +137,16 @@ test("only a verified active vote can credit the requesting member’s server", 
       };
     },
   }));
+  // Each settled charge can cross a milestone, even seconds apart.
+  assert.equal(await voteReminder(guild.id, 999, 10), undefined);
+  const reminders = await Promise.all([
+    voteReminder(guild.id, 1_005, 10),
+    voteReminder(guild.id, 2_000, 995),
+  ]);
+  for (const reminder of reminders) assert.match(reminder!, /\/vote.*200/);
+  assert.equal(await voteReminder(guild.id, 2_001, 1), undefined);
+  assert.match((await voteReminder(guild.id, 3_000, 999))!, /\/vote.*200/);
+
   await run();
   assert.equal(claims.length, 0);
   assert.match(replies.at(-1)!, /active vote/);
@@ -161,6 +172,7 @@ test("only a verified active vote can credit the requesting member’s server", 
   assert.match(replies.at(-1)!, /added.*200/);
   assert.equal(privateResult, false);
   earned = 2900; // A previous 100-token claim leaves too little room for another vote.
+  assert.equal(await voteReminder("501", 1_000, 5), undefined);
   await run();
   assert.match(replies.at(-1)!, /monthly vote limit/);
   assert.equal(privateResult, false);

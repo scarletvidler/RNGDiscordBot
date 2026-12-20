@@ -6,7 +6,12 @@ import {
   DBGuildWithSettings,
   DBupdateGuild,
 } from "../../../supabase/models/guilds.ts";
-import { shouldSendUsageMessage, usageMessage } from "../supportMessages.ts";
+import {
+  shouldSendUsageMessage,
+  TOKEN_WARNING_START,
+  usageMessage,
+  voteReminder,
+} from "../supportMessages.ts";
 import VoiceInstance from "../voice/VoiceInstance.ts";
 import { prepareSpeech } from "./convertToSpeech.ts";
 import { generateSpeech } from "./generateSpeech.ts";
@@ -166,8 +171,6 @@ export class TTSInstance {
         );
         if (!generated) return;
         const { audio, playedMessage } = generated.speech;
-        const previousTotalUsage =
-          this.guild.settings.logging.token_total_usage;
         applyGuildTokenState(this.guild, generated.state);
         voiceInstance.player.playSoundFile(audio);
         voiceInstance.resetIdleCountdown();
@@ -178,15 +181,11 @@ export class TTSInstance {
           await this.updateReply("Added to the voice queue.");
         }
 
-        if (
-          messageCount % 100 === 0 &&
-          this.guild.has_active_subscription !== true
-        ) {
-          await this.channel.send(
-            "Enjoying Lerche? 👋 [Leave a review on Top.gg](<https://top.gg/bot/1511773768438251660#reviews>) to help others find me.",
-          );
-        }
-        await this.sendUsageUpdate(previousTotalUsage, generated.state);
+        await this.sendUsageUpdate(
+          generated.state,
+          generated.speech.tokensUsed,
+          messageCount,
+        );
       } else {
         console.warn("User is not in a voice channel. Cannot play TTS.");
         await this.updateReply(
@@ -352,18 +351,34 @@ export class TTSInstance {
     }
   }
 
-  async sendUsageUpdate(
-    previousTotalUsage: number,
+  private async sendUsageUpdate(
     state: GuildTokenState,
+    tokensUsed: number,
+    messageCount: number,
   ): Promise<void> {
     try {
-      const nextTotalUsage = state.token_total_usage;
-      if (
-        shouldSendUsageMessage(previousTotalUsage, nextTotalUsage, this.guild)
-      ) {
-        await this.channel.send(usageMessage(nextTotalUsage, this.guild));
+      const total = state.token_total_usage;
+      if (shouldSendUsageMessage(total - tokensUsed, total, this.guild)) {
+        await this.channel.send(usageMessage(total, this.guild));
+        return;
       }
-    } catch (error) {
+
+      const reminder = await voteReminder(this.guild.id, total, tokensUsed);
+      if (reminder) {
+        await this.channel.send(reminder);
+        return;
+      }
+
+      if (
+        state.token_balance > TOKEN_WARNING_START &&
+        messageCount % 100 === 0 &&
+        this.guild.has_active_subscription !== true
+      ) {
+        await this.channel.send(
+          "Enjoying Lerche? 👋 [Leave a review on Top.gg](<https://top.gg/bot/1511773768438251660#reviews>) to help others find me.",
+        );
+      }
+    } catch {
       console.error("Could not send the token usage notice");
     }
   }
