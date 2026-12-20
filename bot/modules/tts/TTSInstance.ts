@@ -17,7 +17,6 @@ import {
 import { type GuildTokenState } from "../../../supabase/models/guildTokens.ts";
 import canSendMessage from "../permissions/middleware.ts";
 import { canLerchePerformAction } from "../permissions/index.ts";
-import { getCleanDisplayName } from "../../helpers/getClean.ts";
 import type {
   DBVoiceUser,
   DBVoiceRole,
@@ -91,7 +90,7 @@ export class TTSInstance {
     }
   }
 
-  async run() {
+  async run(text: string) {
     try {
       const requestedChannelId = this.message.member?.voice.channelId;
       if (this.message.member?.voice.channel && !(await this._canRunTTS())) {
@@ -140,15 +139,10 @@ export class TTSInstance {
           if (pingAsset) voiceInstance.player.playSoundFile(pingAsset);
         }
 
-        if (this.guild.settings.tts.tts_say_users_name == true) {
-          const userName = getCleanDisplayName(this.message.member);
-          this.message.content = `${userName} says: ${this.message.content}`;
-        }
-
         await this._setVoiceData();
         await refreshGuildState(this.guild);
         const prepared = await prepareSpeech(
-          this.message,
+          text,
           this.voice,
           this.guild.settings.tts,
           this.guild,

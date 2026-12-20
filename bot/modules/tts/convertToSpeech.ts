@@ -1,9 +1,7 @@
-import type { TTSInput } from "../../types.ts";
 import { Readable } from "node:stream";
 import ElevenLabs from "../ElevenLabs.ts";
 import FishAudio from "../FishAudio.ts";
 import streamToBuffer from "../../helpers/streamToBuffer.ts";
-import validateMessageContent from "./validate.ts";
 import type {
   DBVoiceRole,
   DBVoiceUser,
@@ -54,13 +52,12 @@ function wasRequestRejected(error: unknown): boolean {
 }
 
 export async function prepareSpeech(
-  message: TTSInput,
+  text: string,
   voice: DBVoiceUser | DBVoiceRole | null,
   settings: DBGuildTtsSettings,
   guild: IAM_Guild,
 ): Promise<PreparedSpeech> {
   const { model, voiceId } = getSpeechOptions(settings, voice, guild);
-  let text = validateMessageContent(message);
   if (!can(guild, useEmotionTags) || !can(VOICE_MODULES[model], useEmotionTags))
     text = stripEmotionTags(text);
   const rate = await getModelTokenRate(model);
