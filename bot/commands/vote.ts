@@ -99,7 +99,7 @@ const command: BotCommand = {
         : [
             `**${earned.toLocaleString("en-US")} / ${MONTHLY_VOTE_CAP.toLocaleString("en-US")}** shared bonus tokens earned this month (UTC)`,
             "1. Vote for me on **Top.gg**.",
-            `2. Come back and press **Claim ${VOTE_REWARD} tokens** while your vote is active.`,
+            "2. Come back and press **Claim tokens** while your vote is active.",
             "Voting is optional. Each vote rewards one server.",
           ].join("\n"),
       components: [buttons],
