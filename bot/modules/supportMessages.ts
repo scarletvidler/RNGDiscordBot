@@ -1,10 +1,41 @@
 import { EmbedBuilder, type MessageCreateOptions } from "discord.js";
-import { DBGuildWithSettings } from "../../supabase/models/guilds.ts";
+import type { DBGuildWithSettings } from "../../supabase/models/guilds.ts";
+import {
+  getVoteEarnings,
+  MONTHLY_VOTE_CAP,
+  VOTE_REWARD,
+} from "../../supabase/models/guildTokens.ts";
+import { getTopGgApi } from "./topGg.ts";
+
+const REMINDER_INTERVAL = 1_000;
+
+export async function voteReminder(
+  guildId: string,
+  totalUsage: number,
+  tokensUsed: number,
+): Promise<string | undefined> {
+  const milestone = Math.floor(totalUsage / REMINDER_INTERVAL);
+  if (
+    milestone < 1 ||
+    totalUsage - tokensUsed >= milestone * REMINDER_INTERVAL ||
+    !getTopGgApi()
+  )
+    return;
+
+  const earned = await getVoteEarnings(guildId).catch(() => null);
+  if (earned == null || earned + VOTE_REWARD > MONTHLY_VOTE_CAP) return;
+
+  const messages = [
+    `Hey, did you know you can use \`/vote\` to vote for me on Top.gg? I’ll give your server **${VOTE_REWARD} Lerche Tokens** as a thank you! 💛`,
+    `Fancy a top-up? 👋 Use \`/vote\` to vote for me and claim **${VOTE_REWARD} free tokens** for everyone here.`,
+    `Voting helps more people find me on Top.gg! Use \`/vote\` and I’ll add **${VOTE_REWARD} tokens** to your server’s balance as a thank you. 🙂`,
+  ];
+  return messages[(milestone - 1) % messages.length];
+}
 
 export const TOKEN_WARNING_START = 100;
 const SUPPORT_GIF_URL = "https://c.tenor.com/Q70pTPV9w6YAAAAC/tenor.gif";
-const TOKEN_HELP =
-  "Want to help? Use `/vote` for bonus tokens. Admins can check the plan and balance with `/info-token-count`.\n\n[Compare plans](https://www.lerche.app/pricing) · [Discord store](https://discord.com/discovery/applications/1511773768438251660/store)";
+const TOKEN_HELP = `Use \`/vote\` to see if you can top up your server with **${VOTE_REWARD} free tokens**. Admins can check the plan and balance with \`/info-token-count\`.\n\n[Compare plans](https://www.lerche.app/pricing) · [Discord store](https://discord.com/discovery/applications/1511773768438251660/store)`;
 
 export function usageMessage(
   totalUsage: number,
