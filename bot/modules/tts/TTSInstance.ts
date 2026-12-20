@@ -363,16 +363,14 @@ export class TTSInstance {
         return;
       }
 
-      if (state.token_balance <= TOKEN_WARNING_START) return;
-      if (this.checkIfRepliesAreEnabled()) {
-        const reminder = await voteReminder(this.guild, total, tokensUsed);
-        if (reminder) {
-          await this.channel.send(reminder);
-          return;
-        }
+      const reminder = await voteReminder(this.guild.id, total, tokensUsed);
+      if (reminder) {
+        await this.channel.send(reminder);
+        return;
       }
 
       if (
+        state.token_balance > TOKEN_WARNING_START &&
         messageCount % 100 === 0 &&
         this.guild.has_active_subscription !== true
       ) {

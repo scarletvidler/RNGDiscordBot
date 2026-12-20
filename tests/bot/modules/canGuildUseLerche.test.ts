@@ -139,15 +139,15 @@ test("only a verified active vote can credit the requesting member’s server", 
       };
     },
   }));
-  // Simultaneous milestones in different channels share one server reminder.
-  assert.equal(await voteReminder(guild, 999, 10), undefined);
+  // Each settled charge can cross a milestone, even seconds apart.
+  assert.equal(await voteReminder(guild.id, 999, 10), undefined);
   const reminders = await Promise.all([
-    voteReminder(guild, 1_005, 10),
-    voteReminder(guild, 2_000, 995),
+    voteReminder(guild.id, 1_005, 10),
+    voteReminder(guild.id, 2_000, 995),
   ]);
-  assert.match(reminders[0]!, /1,000.*\/vote.*200/);
-  assert.equal(reminders[1], undefined);
-  assert.equal(await voteReminder(guild, 3_000, 1_000), undefined);
+  for (const reminder of reminders) assert.match(reminder!, /\/vote.*200/);
+  assert.equal(await voteReminder(guild.id, 2_001, 1), undefined);
+  assert.match((await voteReminder(guild.id, 3_000, 999))!, /\/vote.*200/);
 
   await run();
   assert.equal(claims.length, 0);
@@ -174,10 +174,7 @@ test("only a verified active vote can credit the requesting member’s server", 
   assert.match(replies.at(-1)!, /added.*200/);
   assert.equal(privateResult, false);
   earned = 2900; // A previous 100-token claim leaves too little room for another vote.
-  assert.equal(
-    await voteReminder({ ...guild, id: "501" }, 1_000, 5),
-    undefined,
-  );
+  assert.equal(await voteReminder("501", 1_000, 5), undefined);
   await run();
   assert.match(replies.at(-1)!, /monthly vote limit/);
   assert.equal(privateResult, false);

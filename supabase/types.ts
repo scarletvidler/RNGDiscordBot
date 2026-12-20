@@ -463,6 +463,35 @@ export type Database = {
           },
         ]
       }
+      votes: {
+        Row: {
+          guild_id: string
+          guild_name: string
+          user_id: string
+          voted_at: string
+        }
+        Insert: {
+          guild_id: string
+          guild_name: string
+          user_id: string
+          voted_at: string
+        }
+        Update: {
+          guild_id?: string
+          guild_name?: string
+          user_id?: string
+          voted_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "votes_guild_id_fkey"
+            columns: ["guild_id"]
+            isOneToOne: false
+            referencedRelation: "guilds"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
     }
     Views: {
       [_ in never]: never

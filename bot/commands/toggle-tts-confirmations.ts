@@ -7,9 +7,7 @@ import { DBUpsertGuildTTSSettings } from "../../supabase/models/guilds.ts";
 const command: BotCommand = {
   data: new SlashCommandBuilder()
     .setName("toggle-tts-confirmations")
-    .setDescription(
-      "Turn playback confirmations and vote reminders on or off.",
-    ),
+    .setDescription("Turn playback confirmations in chat on or off."),
   requirements: {
     userPermissions: ["Administrator"],
   },
@@ -21,8 +19,8 @@ const command: BotCommand = {
     await DBUpsertGuildTTSSettings(extendedGuild.settings.tts);
     await interaction.editReply(
       extendedGuild.settings.tts.replies_enabled
-        ? "I’ll confirm queued messages in chat and occasionally remind you about voting."
-        : "I’ll stop posting playback confirmations and vote reminders.",
+        ? "I’ll post a confirmation in chat when I queue a message."
+        : "I’ll stop posting playback confirmations in chat.",
     );
   },
 };

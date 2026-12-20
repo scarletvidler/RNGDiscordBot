@@ -8,11 +8,9 @@ import {
 import { getTopGgApi } from "./topGg.ts";
 
 const REMINDER_INTERVAL = 1_000;
-const REMINDER_COOLDOWN = 24 * 60 * 60 * 1_000;
-const nextReminder = new WeakMap<DBGuildWithSettings, number>();
 
 export async function voteReminder(
-  guild: DBGuildWithSettings,
+  guildId: string,
   totalUsage: number,
   tokensUsed: number,
 ): Promise<string | undefined> {
@@ -20,29 +18,24 @@ export async function voteReminder(
   if (
     milestone < 1 ||
     totalUsage - tokensUsed >= milestone * REMINDER_INTERVAL ||
-    Date.now() < (nextReminder.get(guild) ?? 0) ||
     !getTopGgApi()
   )
     return;
 
-  // Reserve the slot before checking earnings so concurrent channels share it.
-  nextReminder.set(guild, Date.now() + REMINDER_COOLDOWN);
-  const earned = await getVoteEarnings(guild.id).catch(() => null);
+  const earned = await getVoteEarnings(guildId).catch(() => null);
   if (earned == null || earned + VOTE_REWARD > MONTHLY_VOTE_CAP) return;
 
-  const amount = (milestone * REMINDER_INTERVAL).toLocaleString("en-US");
   const messages = [
-    `Hey, you’ve used **${amount} tokens** together! 👋 Want to top up? Use \`/vote\` to add **${VOTE_REWARD} free tokens** for everyone here.`,
-    `You’ve kept me busy! 😄 That’s **${amount} tokens** used. Anyone here can run \`/vote\` and earn **${VOTE_REWARD} tokens** for the server.`,
-    `That’s **${amount} tokens** used so far! Voting helps more people find me on Top.gg. Run \`/vote\` to claim **${VOTE_REWARD} tokens** for everyone here. 💛`,
+    `Hey, did you know you can use \`/vote\` to vote for me on Top.gg? I’ll give your server **${VOTE_REWARD} Lerche Tokens** as a thank you! 💛`,
+    `Fancy a top-up? 👋 Use \`/vote\` to vote for me and claim **${VOTE_REWARD} free tokens** for everyone here.`,
+    `Voting helps more people find me on Top.gg! Use \`/vote\` and I’ll add **${VOTE_REWARD} tokens** to your server’s balance as a thank you. 🙂`,
   ];
   return messages[(milestone - 1) % messages.length];
 }
 
 export const TOKEN_WARNING_START = 100;
 const SUPPORT_GIF_URL = "https://c.tenor.com/Q70pTPV9w6YAAAAC/tenor.gif";
-const TOKEN_HELP =
-  "Check `/vote` to see if you can still earn bonus tokens this month. Admins can check the plan and balance with `/info-token-count`.\n\n[Compare plans](https://www.lerche.app/pricing) · [Discord store](https://discord.com/discovery/applications/1511773768438251660/store)";
+const TOKEN_HELP = `Use \`/vote\` to see if you can top up your server with **${VOTE_REWARD} free tokens**. Admins can check the plan and balance with \`/info-token-count\`.\n\n[Compare plans](https://www.lerche.app/pricing) · [Discord store](https://discord.com/discovery/applications/1511773768438251660/store)`;
 
 export function usageMessage(
   totalUsage: number,
