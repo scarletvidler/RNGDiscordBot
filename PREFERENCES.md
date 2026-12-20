@@ -66,6 +66,8 @@ Entry format:
 
 - [confirmed] Voting is optional on every plan. Each verified Top.gg vote can give one server 200 shared Lerche Tokens, up to 3,000 bonus tokens per server per calendar month (15 votes). Scope: TTS access and vote rewards. Source: user chose a 3,000-token cap and later doubled the reward per vote to 200. Updated: 2026-12-19.
 
+- [confirmed] Remind servers about `/vote` every 1,000 tokens used and say how many shared tokens a vote earns using the current reward amount. Keep reminders on even when playback confirmations are disabled, with no server opt-out. Scope: TTS voting reminders. Source: user asked for a friendly thank-you and an explicit top-up amount at every milestone. Updated: 2026-12-20.
+
 ## Marketing
 
 - [confirmed] Match Lerche's established website branding for promotional graphics, keep wording short and simple, and show each plan's included benefits directly. Scope: Lerche marketing and pricing imagery. Source: user rejected the off-brand initial pricing image and requested alignment with https://www.lerche.app plus concise, explicit benefits. Updated: 2026-11-12.
