@@ -59,10 +59,6 @@ const command: BotCommand = {
       );
       return;
     }
-    await interaction.editReply({
-      content: `**@${interaction.user.username}** · ${text}`,
-    });
-
     await handleTtsMessage(
       {
         id: interaction.id,

@@ -278,7 +278,8 @@ test("listening channels and /t enforce guild isolation, roles and IAM length be
       assert.equal(input.content, text);
       assert.equal(input.commandInteraction, interaction);
       return {
-        run: async () => {
+        run: async (speech: string) => {
+          assert.equal(speech, text);
           runs++;
         },
       } as TTSInstance;
@@ -299,6 +300,7 @@ test("listening channels and /t enforce guild isolation, roles and IAM length be
     member: interaction.member,
     content: text,
     pinned: false,
+    mentions: { users: new Collection() },
   } as unknown as TTSInput;
   await assert.rejects(isValidTTS(message), /specific role to use TTS/);
   roles.set("700", { name: "Speaker" });
@@ -351,6 +353,17 @@ test("listening channels and /t enforce guild isolation, roles and IAM length be
   await execute();
   assert.match(replies.pop()!, /300 characters/);
   assert.equal(runs, 0);
+  const refusal = "I'd rather not say that. Please reword your message. 🙂";
+  replies.length = 0;
+  for (text of ["N1.g G3r", "ni\u200bgga", "nig[laughs]ger"]) {
+    await execute();
+    assert.deepEqual(replies.splice(0), [refusal]);
+  }
+  text = "<@123>";
+  client.users.cache.set("123", { id: "123", username: "n1gg4" } as never);
+  await execute();
+  assert.deepEqual(replies.splice(0), [refusal]);
+  assert.equal(create.mock.callCount(), 0);
   text = "Hello everyone";
   await execute();
   assert.equal(runs, 1);
@@ -390,10 +403,10 @@ test("listening channels and /t enforce guild isolation, roles and IAM length be
   t.mock.method(
     TTSInstance,
     "create",
-    async (input: TTSInput) =>
+    async () =>
       ({
-        run: async () => {
-          spoken.push(input.content);
+        run: async (speech: string) => {
+          spoken.push(speech);
         },
       }) as TTSInstance,
   );
@@ -416,6 +429,9 @@ test("listening channels and /t enforce guild isolation, roles and IAM length be
     await send(content);
   }
   await send("LIGNORE this", "600");
+  await send("N I G G E R", "600");
+  await send("/t n1gg4");
+  await send("a snigger", "600");
   roles.clear();
   await send("/t no role");
   roles.set("700", { name: "Speaker" });
@@ -428,6 +444,7 @@ test("listening channels and /t enforce guild isolation, roles and IAM length be
   await toggle();
   await send("/t disabled again");
   assert.deepEqual(spoken, [
+    "a snigger",
     "ordinary",
     "only once",
     "x".repeat(300),
@@ -467,7 +484,7 @@ test("a listener outside voice gets a join prompt unless confirmations are off",
     member: { voice: { channel: null, channelId: null } },
   } as unknown as TTSInput;
   const run = async () =>
-    (await TTSInstance.create(input, guild, ClientInstance)).run();
+    (await TTSInstance.create(input, guild, ClientInstance)).run("Hello");
   await run();
   assert.equal(sent.length, 1);
   assert.match(edits[0], /join a voice channel/i);

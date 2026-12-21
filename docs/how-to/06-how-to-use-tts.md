@@ -9,6 +9,8 @@ To make Lerche speak in the normal TTS channel mode:
 
 To skip a message, put `Lignore` anywhere in it. Capitalisation doesn’t matter, so `LIGNORE` and `lIgNoRe` work too.
 
+If Lerche asks you to reword a message, she won’t read it aloud or charge your server any tokens. The same word filter applies in listening channels and with `/t`.
+
 ## Speaking from other channels
 
 An admin can run `/toggle-t-prefix` to let you type `/t Hello everyone!` as a normal message in any server channel where Lerche can read and reply. Skip Discord’s slash command suggestion. Everyone in the text channel can see your message, and Lerche says “Hello everyone!” in your current voice channel. You still need permission to use TTS.
