@@ -3,6 +3,12 @@ import invariant from "tiny-invariant";
 import isValidTTS, {
   TTSValidationError,
 } from "../../modules/tts/isValidTTS.ts";
+import { getCleanDisplayName } from "../../helpers/getClean.ts";
+import {
+  blockedReply,
+  containsBannedWord,
+} from "../../modules/tts/bannedWords.ts";
+import validateMessageContent from "../../modules/tts/validate.ts";
 import { TTSInstance } from "../../modules/tts/TTSInstance.ts";
 import { setUpExtendedGuild } from "../../modules/startGuilds.ts";
 import {
@@ -56,6 +62,21 @@ export async function handleTtsMessage(
         await refreshGuildState(guild);
       }
 
+      let text = validateMessageContent(message);
+      if (guild.settings.tts.tts_say_users_name && message.member) {
+        text = `${getCleanDisplayName(message.member)} says: ${text}`;
+      }
+
+      const command = message.commandInteraction;
+      if (
+        containsBannedWord(message.content) ||
+        (text !== message.content && containsBannedWord(text)) ||
+        (command && containsBannedWord(message.author.username))
+      ) {
+        await replyToTtsMessage(message, blockedReply);
+        return;
+      }
+
       if (hasReachedUsageLimit(guild)) {
         await replyToTtsMessage(
           message,
@@ -64,8 +85,14 @@ export async function handleTtsMessage(
         return;
       }
 
+      if (command) {
+        await command.editReply({
+          content: `**@${message.author.username}** · ${message.content}`,
+          allowedMentions: { parse: [] },
+        });
+      }
       const tts = await TTSInstance.create(message, guild, client);
-      await tts.run();
+      await tts.run(text);
     } catch (error) {
       console.error("Error processing TTS message:", error);
       await replyToTtsMessage(
